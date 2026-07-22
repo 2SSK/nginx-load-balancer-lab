@@ -225,44 +225,84 @@ Each layer builds on the previous one, making concepts easier to understand.
 
 ---
 
-## Phase 1 — Build the Go Application
+## Phase 1 — Build the Infrastructure Demo Server
 
-> **Goal**: Build a Go web server that returns JSON with request tracking
-> **Time**: ~25-35 minutes
-> **Difficulty**: 🟢 Easy
+> **Goal**: Build a diagnostic Go application that exposes infrastructure behavior
+> **Time**: ~60-90 minutes
+> **Difficulty**: 🟡 Medium
 
 | # | Task | What You'll Learn | Status |
 |---|------|-------------------|--------|
 | 1.1 | Project structure setup | File organization, Go modules | ✅ |
-| 1.2 | Basic Go HTTP server | `net/http`, `os.Getenv()`, JSON responses | ⬜ |
-| 1.3 | Request ID middleware | UUID generation, request tracking | ⬜ |
-| 1.4 | JSON response format | `encoding/json`, structured responses | ⬜ |
-| 1.5 | HTML template with env vars | `html/template`, dynamic content | ⬜ |
-| 1.6 | Static file serving | CSS, `http.FileServer` | ⬜ |
-| 1.7 | Health check endpoint | `/health` for nginx health checks | ⬜ |
-| 1.8 | Graceful shutdown | Signal handling, `http.Server.Shutdown()` | ⬜ |
-| 1.9 | Structured logging | `log/slog`, request logging | ⬜ |
-| 1.10 | Test locally | Run Go app on your machine | ⬜ |
+| 1.2 | Basic Go HTTP server | `net/http`, `os.Getenv()`, JSON responses | ✅ |
+| 1.3 | Request ID middleware | Context, middleware pattern, request tracking | ✅ |
+| 1.4 | Health & ready endpoints | `/health`, `/ready` for load balancer checks | ✅ |
+| 1.5 | Environment endpoint | `/env` shows server configuration | ✅ |
+| 1.6 | Demo endpoints (delay, errors) | `/delay`, `/random-error`, `/status` | ✅ |
+| 1.7 | Headers & echo endpoints | `/headers`, `/echo` for proxy debugging | ⬜ |
+| 1.8 | Stress endpoints | `/cpu`, `/memory`, `/crash` for testing | ⬜ |
+| 1.9 | Health toggle endpoint | `/health/fail`, `/health/ok` for failover testing | ⬜ |
+| 1.10 | HTML homepage with dashboard | Visual server status, colored background | ⬜ |
+| 1.11 | Graceful shutdown | Signal handling, `http.Server.Shutdown()` | ⬜ |
+| 1.12 | Structured logging | Request logging with duration, status | ⬜ |
+| 1.13 | Test locally | Run Go app on your machine | ⬜ |
 
 ### 🎯 Milestone Check
 
 - [ ] Go app compiles and runs
-- [ ] Returns JSON: `{"hostname": "ubuntu-server-01", "request_id": "abc-123", "time": "..."}`
-- [ ] HTML page shows hostname and color
-- [ ] `/health` endpoint returns 200 OK
-- [ ] CSS styling works
+- [ ] `/` returns JSON with hostname, uptime, request count, PID
+- [ ] `/health` returns 200 OK (or 500 when toggled)
+- [ ] `/ready` returns 200 OK
+- [ ] `/env` shows all environment variables
+- [ ] `/delay/5` sleeps 5 seconds before responding
+- [ ] `/random-error` returns 200 or 500 randomly
+- [ ] `/status/500` returns the specified status code
+- [ ] `/headers` shows all request headers
+- [ ] `/health/fail` makes `/health` return 500
+- [ ] `/health/ok` makes `/health` return 200 again
+- [ ] HTML homepage shows colored background and server info
 - [ ] Handles SIGTERM gracefully
-- [ ] Logs requests with structured format
+- [ ] Logs requests with method, path, duration, status
+
+### Core Endpoints
+
+| Endpoint | Purpose | What It Teaches |
+|----------|---------|-----------------|
+| `GET /` | Homepage / JSON API | Which server handled the request |
+| `GET /health` | Health check | Load balancer health detection |
+| `GET /ready` | Readiness check | Deployment readiness |
+| `GET /metrics` | Prometheus metrics | Monitoring, Grafana dashboards |
+| `GET /env` | Environment config | Configuration management |
+
+### Demo Endpoints
+
+| Endpoint | Purpose | What It Teaches |
+|----------|---------|-----------------|
+| `GET /delay/{seconds}` | Sleep N seconds | Timeouts, least_conn, graceful shutdown |
+| `GET /random-error` | Random 200/500 | Retries, monitoring, error handling |
+| `GET /status/{code}` | Return specific status | Nginx error handling |
+| `GET /headers` | Show request headers | Reverse proxy headers |
+| `POST /echo` | Echo request body | Proxy buffering |
+| `GET /slow` | Sleep 30 seconds | Graceful shutdown, connection draining |
+| `GET /cpu?seconds=N` | CPU stress | Grafana, node exporter |
+| `GET /memory?mb=N` | Memory allocation | Monitoring, memory limits |
+| `POST /crash` | Terminate process | Failover testing |
+| `POST /health/fail` | Toggle health to 500 | Health check failures |
+| `POST /health/ok` | Toggle health to 200 | Health check recovery |
 
 ### JSON Response Format
 
 ```json
 {
   "hostname": "ubuntu-server-01",
-  "request_id": "73fd8a2e-1b4c-4d5f-9e8a-2c3d4f5a6b7c",
-  "time": "2024-01-15T10:30:00Z",
+  "version": "v1.0.0",
   "server_color": "blue",
-  "message": "Hello from ubuntu-server-01!"
+  "request_id": "d18f...",
+  "uptime": "15m21s",
+  "timestamp": "2024-01-15T10:30:00Z",
+  "client_ip": "172.20.0.1",
+  "remote_addr": "172.20.0.1:54321",
+  "pid": 17
 }
 ```
 
@@ -273,6 +313,7 @@ Each layer builds on the previous one, making concepts easier to understand.
 hostname := os.Getenv("HOSTNAME")        // "ubuntu-server-01" or "ubuntu-server-02"
 color := os.Getenv("SERVER_COLOR")       // "blue" or "red"
 port := os.Getenv("PORT")                // "8080"
+version := os.Getenv("VERSION")          // "v1.0.0"
 
 if hostname == "" {
     hostname, _ = os.Hostname()  // Fallback to container hostname
@@ -282,12 +323,49 @@ if hostname == "" {
 ### Key Concept — Request ID Middleware
 
 ```go
+type contextKey string
+const requestIDKey contextKey = "request_id"
+
 func requestIDMiddleware(next http.Handler) http.Handler {
     return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-        requestID := uuid.New().String()
-        ctx := context.WithValue(r.Context(), "request_id", requestID)
+        requestID := generateRequestID()
+        ctx := context.WithValue(r.Context(), requestIDKey, requestID)
         next.ServeHTTP(w, r.WithContext(ctx))
     })
+}
+```
+
+### Key Concept — Health Toggle for Failover Testing
+
+```go
+var (
+    failHealth bool
+    mu         sync.RWMutex
+)
+
+func toggleHealthHandler(w http.ResponseWriter, r *http.Request) {
+    mu.Lock()
+    defer mu.Unlock()
+    
+    if r.URL.Path == "/health/fail" {
+        failHealth = true
+        fmt.Fprintln(w, "Health set to FAIL")
+    } else {
+        failHealth = false
+        fmt.Fprintln(w, "Health set to OK")
+    }
+}
+
+func healthHandler(w http.ResponseWriter, r *http.Request) {
+    mu.RLock()
+    defer mu.RUnlock()
+    
+    if failHealth {
+        http.Error(w, "unhealthy", http.StatusInternalServerError)
+        return
+    }
+    w.WriteHeader(http.StatusOK)
+    fmt.Fprintln(w, "healthy")
 }
 ```
 

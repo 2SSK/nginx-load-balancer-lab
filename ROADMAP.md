@@ -239,10 +239,10 @@ Each layer builds on the previous one, making concepts easier to understand.
 | 1.4 | Health & ready endpoints | `/health`, `/ready` for load balancer checks | ✅ |
 | 1.5 | Environment endpoint | `/env` shows server configuration | ✅ |
 | 1.6 | Demo endpoints (delay, errors) | `/delay`, `/random-error`, `/status` | ✅ |
-| 1.7 | Headers & echo endpoints | `/headers`, `/echo` for proxy debugging | ⬜ |
-| 1.8 | Stress endpoints | `/cpu`, `/memory`, `/crash` for testing | ⬜ |
-| 1.9 | Health toggle endpoint | `/health/fail`, `/health/ok` for failover testing | ⬜ |
-| 1.10 | HTML homepage with dashboard | Visual server status, colored background | ⬜ |
+| 1.7 | Headers & echo endpoints | `/headers`, `/echo` for proxy debugging | ✅ |
+| 1.8 | Stress endpoints | `/cpu`, `/memory`, `/crash` for testing | ✅ |
+| 1.9 | Health toggle endpoint | `/health/fail`, `/health/ok` for failover testing | ✅ |
+| 1.10 | HTML homepage with dashboard | Visual server status, colored background | ✅ |
 | 1.11 | Graceful shutdown | Signal handling, `http.Server.Shutdown()` | ⬜ |
 | 1.12 | Structured logging | Request logging with duration, status | ⬜ |
 | 1.13 | Test locally | Run Go app on your machine | ⬜ |

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{.Hostname}} — Infrastructure Demo</title>
+<style>
+  :root {
+    --header-h: 64px;
+    --bg: #e1e2e7;
+    --bg-dark: #d3d5dc;
+    --bg-sidebar-header: #c7cade;
+    --bg-highlight: #c4c8da;
+    --border: #a8abb8;
+    --fg: #343b58;
+    --fg-dim: #6172b0;
+    --blue: #2959aa;
+    --green: #2e7d32;
+    --yellow: #8f5e15;
+    --red: #8c4351;
+    --mono: "JetBrainsMono Nerd Font", "JetBrains Mono Nerd Font", "JetBrainsMono NF", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    display: flex;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--sans);
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  aside {
+    width: 260px;
+    flex-shrink: 0;
+    background: var(--bg-dark);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .brand {
+    height: var(--header-h);
+    flex-shrink: 0;
+    padding: 0 1rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: var(--bg-sidebar-header);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand .name {
+    font-weight: 600;
+    font-size: 0.92rem;
+    letter-spacing: 0.01em;
+  }
+  .brand .meta {
+    margin-top: 0.4rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--fg-dim);
+    font-size: 0.72rem;
+    font-family: var(--mono);
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: {{.AccentColor}};
+    flex-shrink: 0;
+  }
+  nav { padding: 0.4rem 0; flex: 1; }
+  nav h2 {
+    font-size: 0.66rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--fg-dim);
+    padding: 0.75rem 1rem 0.3rem;
+  }
+  .endpoint {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.38rem 1rem;
+    background: none;
+    border: none;
+    border-left: 2px solid transparent;
+    color: var(--fg);
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .endpoint:hover { background: var(--bg-highlight); }
+  .endpoint.active { background: var(--bg-highlight); border-left-color: var(--blue); }
+  .endpoint .method {
+    color: var(--fg-dim);
+    font-size: 0.66rem;
+    width: 2.5rem;
+    flex-shrink: 0;
+  }
+  .endpoint.danger .path { color: var(--red); }
+
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .toolbar {
+    height: var(--header-h);
+    flex-shrink: 0;
+    padding: 0 1.25rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--fg-dim);
+    white-space: nowrap;
+    overflow-x: auto;
+  }
+  .badge {
+    padding: 0.1rem 0.45rem;
+    border-radius: 4px;
+    font-weight: 600;
+    font-size: 0.7rem;
+  }
+  .badge.s2 { background: rgba(46, 125, 50, 0.14); color: var(--green); }
+  .badge.s3 { background: rgba(41, 89, 170, 0.14); color: var(--blue); }
+  .badge.s4 { background: rgba(143, 94, 21, 0.14); color: var(--yellow); }
+  .badge.s5 { background: rgba(140, 67, 81, 0.14); color: var(--red); }
+  #output {
+    flex: 1;
+    margin: 0;
+    padding: 1.25rem;
+    overflow: auto;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .placeholder { color: var(--fg-dim); }
+</style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <div class="name">Infrastructure Demo</div>
+      <div class="meta"><span class="dot"></span>{{.Hostname}} · v{{.Version}} · :{{.Port}}</div>
+    </div>
+    <nav id="nav">
+      <h2>Core</h2>
+      <button class="endpoint" data-method="GET" data-path="/"><span class="method">GET</span><span class="path">/</span></button>
+      <button class="endpoint" data-method="GET" data-path="/health"><span class="method">GET</span><span class="path">/health</span></button>
+      <button class="endpoint" data-method="GET" data-path="/ready"><span class="method">GET</span><span class="path">/ready</span></button>
+      <button class="endpoint" data-method="GET" data-path="/env"><span class="method">GET</span><span class="path">/env</span></button>
+
+      <h2>Health Toggle</h2>
+      <button class="endpoint" data-method="GET" data-path="/health/fail"><span class="method">GET</span><span class="path">/health/fail</span></button>
+      <button class="endpoint" data-method="GET" data-path="/health/ok"><span class="method">GET</span><span class="path">/health/ok</span></button>
+
+      <h2>Debug</h2>
+      <button class="endpoint" data-method="GET" data-path="/headers"><span class="method">GET</span><span class="path">/headers</span></button>
+      <button class="endpoint" data-method="POST" data-path="/echo" data-body='{"hello":"world"}'><span class="method">POST</span><span class="path">/echo</span></button>
+
+      <h2>Demo</h2>
+      <button class="endpoint" data-method="GET" data-path="/delay/2"><span class="method">GET</span><span class="path">/delay/2</span></button>
+      <button class="endpoint" data-method="GET" data-path="/random-error"><span class="method">GET</span><span class="path">/random-error</span></button>
+      <button class="endpoint" data-method="GET" data-path="/status/500"><span class="method">GET</span><span class="path">/status/500</span></button>
+
+      <h2>Stress</h2>
+      <button class="endpoint" data-method="GET" data-path="/cpu?seconds=2"><span class="method">GET</span><span class="path">/cpu?seconds=2</span></button>
+      <button class="endpoint" data-method="GET" data-path="/memory?mb=5"><span class="method">GET</span><span class="path">/memory?mb=5</span></button>
+      <button class="endpoint danger" data-method="POST" data-path="/crash" data-confirm="This will terminate the server process. Continue?"><span class="method">POST</span><span class="path">/crash</span></button>
+    </nav>
+  </aside>
+  <main>
+    <div class="toolbar" id="toolbar"><span class="placeholder">Select an endpoint to see its response</span></div>
+    <pre id="output"><span class="placeholder">response will appear here</span></pre>
+  </main>
+
+<script>
+(function () {
+  var nav = document.getElementById('nav');
+  var toolbar = document.getElementById('toolbar');
+  var output = document.getElementById('output');
+
+  function badgeClass(status) {
+    if (status >= 500) return 's5';
+    if (status >= 400) return 's4';
+    if (status >= 300) return 's3';
+    return 's2';
+  }
+
+  function prettyPrint(text, contentType) {
+    if (contentType && contentType.indexOf('application/json') !== -1) {
+      try {
+        return JSON.stringify(JSON.parse(text), null, 2);
+      } catch (e) {
+        return text;
+      }
+    }
+    return text;
+  }
+
+  async function run(btn) {
+    var method = btn.dataset.method || 'GET';
+    var path = btn.dataset.path;
+    var confirmMsg = btn.dataset.confirm;
+    var body = btn.dataset.body;
+
+    if (confirmMsg && !window.confirm(confirmMsg)) return;
+
+    Array.prototype.forEach.call(nav.querySelectorAll('.endpoint'), function (el) {
+      el.classList.remove('active');
+    });
+    btn.classList.add('active');
+
+    toolbar.textContent = method + ' ' + path + ' — loading…';
+    output.textContent = '';
+
+    var started = performance.now();
+    try {
+      var headers = { 'Accept': 'application/json' };
+      if (body) headers['Content-Type'] = 'application/json';
+
+      var res = await fetch(path, { method: method, headers: headers, body: body || undefined });
+      var elapsed = Math.round(performance.now() - started);
+      var contentType = res.headers.get('content-type') || '';
+      var text = await res.text();
+
+      toolbar.innerHTML = method + ' ' + path +
+        ' <span class="badge ' + badgeClass(res.status) + '">' + res.status + '</span>' +
+        ' <span class="placeholder">' + elapsed + 'ms</span>';
+      output.textContent = prettyPrint(text, contentType);
+    } catch (err) {
+      var elapsed2 = Math.round(performance.now() - started);
+      toolbar.innerHTML = method + ' ' + path +
+        ' <span class="badge s5">ERR</span> <span class="placeholder">' + elapsed2 + 'ms</span>';
+      output.textContent = 'request failed: ' + err.message + '\n\n(the server may have just crashed on purpose)';
+    }
+  }
+
+  nav.addEventListener('click', function (e) {
+    var btn = e.target.closest('.endpoint');
+    if (btn) run(btn);
+  });
+})();
+</script>
+</body>
+</html>

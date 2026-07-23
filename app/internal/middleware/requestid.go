@@ -21,10 +21,14 @@ func generateRequestID() string {
 	return hex.EncodeToString(b)
 }
 
-// RequestID stores a fresh request ID in the request context for every request.
+// RequestID stores a fresh request ID in the request context for every request
+// and exposes it to the caller via the X-Request-Id response header.
 func RequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), requestIDKey, generateRequestID())
+		id := generateRequestID()
+		w.Header().Set("X-Request-Id", id)
+
+		ctx := context.WithValue(r.Context(), requestIDKey, id)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

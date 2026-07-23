@@ -1,28 +1,29 @@
 package handlers
 
 import (
-	"encoding/json"
 	"math/rand"
 	"net/http"
-	"strconv"
-	"strings"
 	"time"
 )
 
-// Delay sleeps for N seconds before responding — used to test timeouts and graceful shutdown.
+// Delay sleeps for N seconds before responding — used to test timeouts and
+// graceful shutdown. If the client (or a proxy in front of it) gives up
+// before the delay elapses, the handler aborts instead of sleeping to
+// completion for no one.
 func (h *Handlers) Delay(w http.ResponseWriter, r *http.Request) {
-	secondsStr := strings.TrimPrefix(r.URL.Path, "/delay/")
-
-	seconds, err := strconv.Atoi(secondsStr)
-	if err != nil || seconds < 0 || seconds > 30 {
+	seconds, ok := parsePathInt(r.URL.Path, "/delay/", 0, 30)
+	if !ok {
 		http.Error(w, "invalid delay: must be 0-30 seconds", http.StatusBadRequest)
 		return
 	}
 
-	time.Sleep(time.Duration(seconds) * time.Second)
+	select {
+	case <-time.After(time.Duration(seconds) * time.Second):
+	case <-r.Context().Done():
+		return
+	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, map[string]interface{}{
 		"message": "delay completed",
 		"seconds": seconds,
 	})
@@ -35,25 +36,20 @@ func (h *Handlers) RandomError(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSON(w, map[string]interface{}{
 		"message": "success",
 	})
 }
 
 // Status returns the requested HTTP status code — used to test how nginx handles different responses.
 func (h *Handlers) Status(w http.ResponseWriter, r *http.Request) {
-	codeStr := strings.TrimPrefix(r.URL.Path, "/status/")
-
-	code, err := strconv.Atoi(codeStr)
-	if err != nil || code < 100 || code > 599 {
+	code, ok := parsePathInt(r.URL.Path, "/status/", 100, 599)
+	if !ok {
 		http.Error(w, "invalid status code: must be 100-599", http.StatusBadRequest)
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	writeJSONStatus(w, code, map[string]interface{}{
 		"status": code,
 	})
 }

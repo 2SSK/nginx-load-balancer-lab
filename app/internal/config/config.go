@@ -6,6 +6,7 @@ import (
 	"os"
 )
 
+// Config holds the server's runtime configuration, resolved from environment variables.
 type Config struct {
 	Hostname    string
 	ServerColor string
@@ -13,6 +14,8 @@ type Config struct {
 	Version     string
 }
 
+// Load resolves Config from environment variables, falling back to sane
+// defaults (and the OS hostname) for anything unset.
 func Load() (Config, error) {
 	hostname := os.Getenv("HOSTNAME")
 	if hostname == "" {

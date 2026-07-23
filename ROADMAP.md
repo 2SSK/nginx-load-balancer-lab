@@ -243,26 +243,26 @@ Each layer builds on the previous one, making concepts easier to understand.
 | 1.8 | Stress endpoints | `/cpu`, `/memory`, `/crash` for testing | ✅ |
 | 1.9 | Health toggle endpoint | `/health/fail`, `/health/ok` for failover testing | ✅ |
 | 1.10 | HTML homepage with dashboard | Visual server status, colored background | ✅ |
-| 1.11 | Graceful shutdown | Signal handling, `http.Server.Shutdown()` | ⬜ |
-| 1.12 | Structured logging | Request logging with duration, status | ⬜ |
-| 1.13 | Test locally | Run Go app on your machine | ⬜ |
+| 1.11 | Graceful shutdown | Signal handling, `http.Server.Shutdown()` | ✅ |
+| 1.12 | Structured logging | Request logging with duration, status | ✅ |
+| 1.13 | Test locally | Run Go app on your machine | ✅ |
 
 ### 🎯 Milestone Check
 
-- [ ] Go app compiles and runs
-- [ ] `/` returns JSON with hostname, uptime, request count, PID
-- [ ] `/health` returns 200 OK (or 500 when toggled)
-- [ ] `/ready` returns 200 OK
-- [ ] `/env` shows all environment variables
-- [ ] `/delay/5` sleeps 5 seconds before responding
-- [ ] `/random-error` returns 200 or 500 randomly
-- [ ] `/status/500` returns the specified status code
-- [ ] `/headers` shows all request headers
-- [ ] `/health/fail` makes `/health` return 500
-- [ ] `/health/ok` makes `/health` return 200 again
-- [ ] HTML homepage shows colored background and server info
-- [ ] Handles SIGTERM gracefully
-- [ ] Logs requests with method, path, duration, status
+- [x] Go app compiles and runs
+- [x] `/` returns JSON with hostname, uptime, request count, PID
+- [x] `/health` returns 200 OK (or 500 when toggled)
+- [x] `/ready` returns 200 OK
+- [x] `/env` shows all environment variables
+- [x] `/delay/5` sleeps 5 seconds before responding
+- [x] `/random-error` returns 200 or 500 randomly
+- [x] `/status/500` returns the specified status code
+- [x] `/headers` shows all request headers
+- [x] `/health/fail` makes `/health` return 500
+- [x] `/health/ok` makes `/health` return 200 again
+- [x] HTML homepage shows colored background and server info
+- [x] Handles SIGTERM gracefully
+- [x] Logs requests with method, path, duration, status
 
 ### Core Endpoints
 

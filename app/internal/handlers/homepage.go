@@ -1,9 +1,10 @@
 package handlers
 
 import (
+	"bytes"
 	"embed"
-	"encoding/json"
 	"html/template"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -29,6 +30,7 @@ var accentColors = map[string]string{
 	"red":  "#8c4351",
 }
 
+// accentColorFor maps a server color to a legible accent hex for the light theme.
 func accentColorFor(serverColor string) string {
 	if c, ok := accentColors[serverColor]; ok {
 		return c
@@ -43,18 +45,18 @@ func (h *Handlers) Root(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := Response{
+	writeJSON(w, Response{
 		Hostname:    h.cfg.Hostname,
 		RequestID:   middleware.RequestIDFromContext(r.Context()),
 		Time:        time.Now().Format(time.RFC3339),
 		ServerColor: h.cfg.ServerColor,
 		Message:     "Hello from " + h.cfg.Hostname + "!",
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
+	})
 }
 
+// Homepage renders the HTML dashboard. It renders into a buffer first so a
+// template failure produces a clean 500 instead of a partially-written
+// response with a superfluous trailing error message.
 func (h *Handlers) Homepage(w http.ResponseWriter, r *http.Request) {
 	data := homepageData{
 		Hostname:    h.cfg.Hostname,
@@ -64,8 +66,15 @@ func (h *Handlers) Homepage(w http.ResponseWriter, r *http.Request) {
 		AccentColor: accentColorFor(h.cfg.ServerColor),
 	}
 
-	w.Header().Set("Content-Type", "text/html")
-	if err := homepageTmpl.Execute(w, data); err != nil {
+	var buf bytes.Buffer
+	if err := homepageTmpl.Execute(&buf, data); err != nil {
+		slog.Error("failed to render homepage template", "error", err)
 		http.Error(w, "failed to render homepage", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html")
+	if _, err := buf.WriteTo(w); err != nil {
+		slog.Error("failed to write homepage response", "error", err)
 	}
 }

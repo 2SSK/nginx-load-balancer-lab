@@ -398,13 +398,13 @@ if err := srv.Shutdown(ctx); err != nil {
 
 | # | Task | What You'll Learn | Status |
 |---|------|-------------------|--------|
-| 2.1 | Ubuntu Dockerfile basics | `FROM ubuntu:24.04`, `apt-get`, `RUN` | ⬜ |
-| 2.2 | Install nginx in container | `apt-get install nginx`, package management | ⬜ |
-| 2.3 | Copy Go binary into container | `COPY --from=builder`, multi-stage build | ⬜ |
-| 2.4 | Create startup script | Running multiple processes with a startup script | ⬜ |
-| 2.5 | Web server nginx config | **Reverse proxy** to localhost:8080 | ⬜ |
-| 2.6 | Linux administration commands | `ps`, `ss`, `curl`, `nginx -t`, `cat /var/log/nginx/error.log` | ⬜ |
-| 2.7 | Test single Ubuntu server | Verify nginx + Go app run together | ⬜ |
+| 2.1 | Ubuntu Dockerfile basics | `FROM ubuntu:24.04`, `apt-get`, `RUN` | ✅ |
+| 2.2 | Install nginx in container | `apt-get install nginx`, package management | ✅ |
+| 2.3 | Copy Go binary into container | `COPY --from=builder`, multi-stage build | ✅ |
+| 2.4 | Create startup script | Running multiple processes with a startup script | ✅ |
+| 2.5 | Web server nginx config | **Reverse proxy** to localhost:8080 | ✅ |
+| 2.6 | Linux administration commands | `ps`, `ss`, `curl`, `nginx -t`, `cat /var/log/nginx/error.log` | ✅ |
+| 2.7 | Test single Ubuntu server | Verify nginx + Go app run together | ✅ |
 
 ### 🎯 Milestone Check
 

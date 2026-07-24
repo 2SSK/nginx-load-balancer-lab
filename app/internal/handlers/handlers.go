@@ -63,6 +63,8 @@ func (h *Handlers) Mux() *http.ServeMux {
 	mux.HandleFunc("/cpu", h.CPU)
 	mux.HandleFunc("/memory", h.Memory)
 	mux.HandleFunc("/crash", h.Crash)
+	mux.HandleFunc("/hang/on", h.HangOn)
+	mux.HandleFunc("/hang/off", h.HangOff)
 	mux.Handle("/metrics", promhttp.Handler())
 
 	return mux

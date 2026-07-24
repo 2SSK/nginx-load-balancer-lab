@@ -28,8 +28,10 @@ func main() {
 	// RequestID must wrap Logging (not the other way around): RequestID
 	// attaches the ID to a *new* request via r.WithContext and passes that
 	// downstream, so Logging only sees the ID-bearing context if it runs
-	// inside RequestID, not outside it.
-	handler := middleware.RequestID(middleware.Logging(middleware.Metrics(h.Mux())))
+	// inside RequestID, not outside it. Hang sits innermost, right around
+	// the mux, so a simulated hang still gets logged/measured once the
+	// client or proxy eventually gives up.
+	handler := middleware.RequestID(middleware.Logging(middleware.Metrics(middleware.Hang(h.Mux()))))
 
 	srv := &http.Server{
 		Addr:    ":" + cfg.Port,

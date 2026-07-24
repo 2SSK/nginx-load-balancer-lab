@@ -162,6 +162,7 @@
       <button class="endpoint" data-method="GET" data-path="/health"><span class="method">GET</span><span class="path">/health</span></button>
       <button class="endpoint" data-method="GET" data-path="/ready"><span class="method">GET</span><span class="path">/ready</span></button>
       <button class="endpoint" data-method="GET" data-path="/env"><span class="method">GET</span><span class="path">/env</span></button>
+      <button class="endpoint" data-method="GET" data-path="/metrics"><span class="method">GET</span><span class="path">/metrics</span></button>
 
       <h2>Health Toggle</h2>
       <button class="endpoint" data-method="POST" data-path="/health/fail"><span class="method">POST</span><span class="path">/health/fail</span></button>
@@ -180,6 +181,10 @@
       <button class="endpoint" data-method="GET" data-path="/cpu?seconds=2"><span class="method">GET</span><span class="path">/cpu?seconds=2</span></button>
       <button class="endpoint" data-method="GET" data-path="/memory?mb=5"><span class="method">GET</span><span class="path">/memory?mb=5</span></button>
       <button class="endpoint danger" data-method="POST" data-path="/crash" data-confirm="This will terminate the server process. Continue?"><span class="method">POST</span><span class="path">/crash</span></button>
+
+      <h2>HA Testing</h2>
+      <button class="endpoint danger" data-method="POST" data-path="/hang/on" data-confirm="This makes THIS server unresponsive to everything (including /health) until /hang/off is clicked. Use it to test load balancer / keepalived failover. Continue?"><span class="method">POST</span><span class="path">/hang/on</span></button>
+      <button class="endpoint" data-method="POST" data-path="/hang/off"><span class="method">POST</span><span class="path">/hang/off</span></button>
     </nav>
   </aside>
   <main>
@@ -237,9 +242,16 @@
       var contentType = res.headers.get('content-type') || '';
       var text = await res.text();
 
+      // Which backend actually served this — set by nginx (add_header
+      // X-Upstream-Server) when the request went through the load balancer.
+      var upstream = res.headers.get('x-upstream-server');
+      var upstreamHtml = upstream
+        ? ' <span class="badge s3">served by ' + upstream + '</span>'
+        : '';
+
       toolbar.innerHTML = method + ' ' + path +
         ' <span class="badge ' + badgeClass(res.status) + '">' + res.status + '</span>' +
-        ' <span class="placeholder">' + elapsed + 'ms</span>';
+        ' <span class="placeholder">' + elapsed + 'ms</span>' + upstreamHtml;
       output.textContent = prettyPrint(text, contentType);
     } catch (err) {
       var elapsed2 = Math.round(performance.now() - started);

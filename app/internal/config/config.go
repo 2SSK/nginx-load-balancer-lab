@@ -12,6 +12,7 @@ type Config struct {
 	ServerColor string
 	Port        string
 	Version     string
+	PeerHost    string
 }
 
 // Load resolves Config from environment variables, falling back to sane
@@ -41,10 +42,17 @@ func Load() (Config, error) {
 		version = "v1.0.0"
 	}
 
+	// PeerHost is the other cluster member's hostname (a Docker Compose
+	// service name), used for the cluster/HA dashboard to query and control
+	// the peer directly. No default: an empty PeerHost just disables the
+	// peer half of the cluster view.
+	peerHost := os.Getenv("PEER_HOST")
+
 	return Config{
 		Hostname:    hostname,
 		ServerColor: serverColor,
 		Port:        port,
 		Version:     version,
+		PeerHost:    peerHost,
 	}, nil
 }

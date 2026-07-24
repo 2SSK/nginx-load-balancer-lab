@@ -569,7 +569,7 @@ echo "Deployment complete!"
 | 5.2 | Load balancing algorithms | `round-robin`, `least_conn`, `ip_hash` | ⬜ |
 | 5.3 | Passive failure detection | `max_fails`, `fail_timeout`, `backup` | ⬜ |
 | 5.4 | Keepalive connections | `keepalive`, `keepalive_timeout` | ⬜ |
-| 5.5 | Timeouts and buffering | `proxy_connect_timeout`, `proxy_read_timeout` | ⬜ |
+| 5.5 | Timeouts and buffering | `proxy_connect_timeout`, `proxy_read_timeout` | ✅ |
 | 5.6 | Test load balancing | Verify requests distribute across servers | ⬜ |
 | 5.7 | Apply same config to both servers | Identical nginx configuration | ⬜ |
 
@@ -660,7 +660,7 @@ upstream backend { server server1:8080 weight=3; server server2:8080; }
 |---|------|-------------------|--------|
 | 5.5.1 | Test passive failure detection | Kill Go app, observe nginx behavior | ✅ |
 | 5.5.2 | Understand upstream states | `upstream` block, server states | ✅ |
-| 5.5.3 | Configure `proxy_next_upstream` | Retry on different backend | ⬜ |
+| 5.5.3 | Configure `proxy_next_upstream` | Retry on different backend | ✅ |
 | 5.5.4 | Test failover and recovery | Restart app, observe recovery | ✅ |
 
 ### 🎯 Milestone Check

@@ -1,0 +1,48 @@
+services:
+  ubuntu-server-01:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: ubuntu-server-01
+    ports:
+      - "8081:80"
+      - "8082:8080"
+    environment:
+      - HOSTNAME=ubuntu-server-01
+      - SERVER_COLOR=blue
+      - VERSION=v1.0.0
+    networks:
+      - lab-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  ubuntu-server-02:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: ubuntu-server-02
+    ports:
+      - "8083:80"
+      - "8084:8080"
+    environment:
+      - HOSTNAME=ubuntu-server-02
+      - SERVER_COLOR=red
+      - VERSION=v1.0.0
+    networks:
+      - lab-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:80/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+networks:
+  lab-net:
+    driver: bridge

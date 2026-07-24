@@ -474,9 +474,9 @@ CMD ["./start.sh"]
 
 | # | Task | What You'll Learn | Status |
 |---|------|-------------------|--------|
-| 3.1 | Configure Docker Compose for 2 servers | Service replication, networking | ⬜ |
-| 3.2 | Verify both servers work independently | Container networking, DNS resolution | ⬜ |
-| 3.3 | Test direct access to each server | `curl server1:80`, `curl server2:80` | ⬜ |
+| 3.1 | Configure Docker Compose for 2 servers | Service replication, networking | ✅ |
+| 3.2 | Verify both servers work independently | Container networking, DNS resolution | ✅ |
+| 3.3 | Test direct access to each server | `curl server1:80`, `curl server2:80` | ✅ |
 
 ### 🎯 Milestone Check
 

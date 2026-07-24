@@ -658,10 +658,10 @@ upstream backend { server server1:8080 weight=3; server server2:8080; }
 
 | # | Task | What You'll Learn | Status |
 |---|------|-------------------|--------|
-| 5.5.1 | Test passive failure detection | Kill Go app, observe nginx behavior | ⬜ |
-| 5.5.2 | Understand upstream states | `upstream` block, server states | ⬜ |
+| 5.5.1 | Test passive failure detection | Kill Go app, observe nginx behavior | ✅ |
+| 5.5.2 | Understand upstream states | `upstream` block, server states | ✅ |
 | 5.5.3 | Configure `proxy_next_upstream` | Retry on different backend | ⬜ |
-| 5.5.4 | Test failover and recovery | Restart app, observe recovery | ⬜ |
+| 5.5.4 | Test failover and recovery | Restart app, observe recovery | ✅ |
 
 ### 🎯 Milestone Check
 

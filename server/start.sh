@@ -18,10 +18,21 @@ GO_PID=$!
 cleanup() {
     echo "Shutting down..."
     kill $NGINX_PID $GO_PID 2>/dev/null
-    wait
+    wait $NGINX_PID $GO_PID 2>/dev/null
 }
 
 trap cleanup SIGTERM SIGINT
 
-# ─── Wait for any process to exit ───
-wait
+# ─── Exit as soon as EITHER process dies ───
+# A plain `wait` (no args) blocks until ALL background jobs exit — so if the
+# Go app crashes but nginx keeps running, this script (the container's PID 1)
+# never exits and Docker's `restart: unless-stopped` policy never triggers.
+# `wait -n` returns as soon as the first job exits, so a crash in either
+# process brings down (and lets Docker restart) the whole container.
+wait -n $NGINX_PID $GO_PID
+EXIT_CODE=$?
+
+echo "A process exited (code $EXIT_CODE) — shutting down remaining process..."
+cleanup
+
+exit $EXIT_CODE

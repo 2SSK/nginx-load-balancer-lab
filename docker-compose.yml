@@ -11,6 +11,10 @@ services:
       - HOSTNAME=ubuntu-server-01
       - SERVER_COLOR=blue
       - VERSION=v1.0.0
+      - KEEPALIVED_STATE=MASTER
+      - KEEPALIVED_PRIORITY=101
+    cap_add:
+      - NET_ADMIN
     networks:
       - lab-net
     restart: unless-stopped
@@ -33,6 +37,10 @@ services:
       - HOSTNAME=ubuntu-server-02
       - SERVER_COLOR=red
       - VERSION=v1.0.0
+      - KEEPALIVED_STATE=BACKUP
+      - KEEPALIVED_PRIORITY=100
+    cap_add:
+      - NET_ADMIN
     networks:
       - lab-net
     restart: unless-stopped
@@ -43,6 +51,61 @@ services:
       retries: 3
       start_period: 5s
 
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources
+      - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  nginx-exporter-01:
+    image: nginx/nginx-prometheus-exporter:latest
+    container_name: nginx-exporter-01
+    command:
+      - "--nginx.scrape-uri=http://ubuntu-server-01:80/nginx_status"
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  nginx-exporter-02:
+    image: nginx/nginx-prometheus-exporter:latest
+    container_name: nginx-exporter-02
+    command:
+      - "--nginx.scrape-uri=http://ubuntu-server-02:80/nginx_status"
+    networks:
+      - lab-net
+    restart: unless-stopped
+
+  node-exporter:
+    image: prom/node-exporter:latest
+    container_name: node-exporter
+    ports:
+      - "9100:9100"
+    networks:
+      - lab-net
+    restart: unless-stopped
+
 networks:
   lab-net:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

@@ -8,10 +8,7 @@ WORKDIR /app
 
 # Copy Go module files first (better layer caching — dependencies only
 # re-download when go.mod/go.sum change, not on every source edit).
-# go.sum is a wildcard match: this app currently has zero external
-# dependencies, so no go.sum exists yet; the trailing * makes the copy
-# optional instead of failing the build.
-COPY app/go.mod app/go.sum* ./
+COPY app/go.mod app/go.sum ./
 
 RUN go mod download
 
@@ -27,7 +24,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -o server .
 FROM ubuntu:24.04
 
 RUN apt-get update && \
-    apt-get install -y nginx curl && \
+    apt-get install -y nginx curl keepalived iproute2 && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
@@ -36,6 +33,11 @@ COPY --from=builder /app/server /usr/local/bin/server
 
 # Copy nginx configuration (added in Task 2.5)
 COPY server/configs/nginx.conf /etc/nginx/nginx.conf
+
+# Copy keepalived config as a template — both servers run the SAME image, so
+# state/priority are filled in at container startup (see start.sh) from the
+# KEEPALIVED_STATE/KEEPALIVED_PRIORITY env vars, not baked in at build time.
+COPY server/configs/keepalived.conf /etc/keepalived/keepalived.conf.tmpl
 
 # Copy startup script (added in Task 2.4)
 COPY server/start.sh /start.sh

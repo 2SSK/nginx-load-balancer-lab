@@ -706,13 +706,13 @@ proxy_next_upstream_error off;
 
 | # | Task | What You'll Learn | Status |
 |---|------|-------------------|--------|
-| 6.1 | Install keepalived | Package installation, VRRP protocol | ⬜ |
-| 6.2 | Configure MASTER node | `state MASTER`, `priority 101` | ⬜ |
-| 6.3 | Configure BACKUP node | `state BACKUP`, `priority 100` | ⬜ |
-| 6.4 | Configure virtual IP | `virtual_ipaddress`, `192.168.1.100` | ⬜ |
-| 6.5 | Configure health checks | `track_script`, nginx check | ⬜ |
-| 6.6 | Test VIP failover | Kill MASTER, observe VIP migration | ⬜ |
-| 6.7 | Test automatic recovery | Restart MASTER, observe VIP return | ⬜ |
+| 6.1 | Install keepalived | Package installation, VRRP protocol | ✅ |
+| 6.2 | Configure MASTER node | `state MASTER`, `priority 101` | ✅ |
+| 6.3 | Configure BACKUP node | `state BACKUP`, `priority 100` | ✅ |
+| 6.4 | Configure virtual IP | `virtual_ipaddress`, `192.168.1.100` | ✅ |
+| 6.5 | Configure health checks | `track_script`, nginx check | ✅ |
+| 6.6 | Test VIP failover | Kill MASTER, observe VIP migration | ✅ |
+| 6.7 | Test automatic recovery | Restart MASTER, observe VIP return | ✅ |
 
 ### 🎯 Milestone Check
 
@@ -903,11 +903,11 @@ When Server 1 recovers:
 
 | # | Task | What You'll Learn | Status |
 |---|------|-------------------|--------|
-| 10.1 | Add `/metrics` endpoint to Go app | Application metrics, Prometheus format | ⬜ |
-| 10.2 | Install nginx exporter | `nginx-prometheus-exporter`, metrics | ⬜ |
-| 10.3 | Install node exporter | System metrics (CPU, memory, disk) | ⬜ |
-| 10.4 | Configure Prometheus | Scrape configs, targets | ⬜ |
-| 10.5 | Create Grafana dashboards | Visualize app + nginx + system metrics | ⬜ |
+| 10.1 | Add `/metrics` endpoint to Go app | Application metrics, Prometheus format | ✅ |
+| 10.2 | Install nginx exporter | `nginx-prometheus-exporter`, metrics | ✅ |
+| 10.3 | Install node exporter | System metrics (CPU, memory, disk) | ✅ |
+| 10.4 | Configure Prometheus | Scrape configs, targets | ✅ |
+| 10.5 | Create Grafana dashboards | Visualize app + nginx + system metrics | ✅ |
 | 10.6 | Configure Loki for logs | Centralized log aggregation | ⬜ |
 | 10.7 | Set up alerts | Alertmanager, notification channels | ⬜ |
 

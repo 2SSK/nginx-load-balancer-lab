@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"sync"
 
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+
 	"nginx-lab/internal/config"
 )
 
@@ -61,6 +63,7 @@ func (h *Handlers) Mux() *http.ServeMux {
 	mux.HandleFunc("/cpu", h.CPU)
 	mux.HandleFunc("/memory", h.Memory)
 	mux.HandleFunc("/crash", h.Crash)
+	mux.Handle("/metrics", promhttp.Handler())
 
 	return mux
 }

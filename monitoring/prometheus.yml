@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'go-app'
+    static_configs:
+      - targets:
+        - ubuntu-server-01:8080
+        - ubuntu-server-02:8080
+    metrics_path: /metrics
+
+  - job_name: 'nginx'
+    static_configs:
+      - targets:
+        - nginx-exporter-01:9113
+        - nginx-exporter-02:9113
+
+  - job_name: 'node'
+    static_configs:
+      - targets:
+        - node-exporter:9100

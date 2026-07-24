@@ -29,7 +29,7 @@ func main() {
 	// attaches the ID to a *new* request via r.WithContext and passes that
 	// downstream, so Logging only sees the ID-bearing context if it runs
 	// inside RequestID, not outside it.
-	handler := middleware.RequestID(middleware.Logging(h.Mux()))
+	handler := middleware.RequestID(middleware.Logging(middleware.Metrics(h.Mux())))
 
 	srv := &http.Server{
 		Addr:    ":" + cfg.Port,

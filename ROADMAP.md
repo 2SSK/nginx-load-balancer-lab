@@ -520,9 +520,9 @@ networks:
 
 | # | Task | What You'll Learn | Status |
 |---|------|-------------------|--------|
-| 4.1 | Manual deployment script | `docker build`, `docker compose up -d` | ⬜ |
-| 4.2 | Verify both servers run same version | Version endpoints, hash comparison | ⬜ |
-| 4.3 | Rolling restart (manual) | Update one server at a time | ⬜ |
+| 4.1 | Manual deployment script | `docker build`, `docker compose up -d` | ✅ |
+| 4.2 | Verify both servers run same version | Version endpoints, hash comparison | ✅ |
+| 4.3 | Rolling restart (manual) | Update one server at a time | ✅ |
 
 ### 🎯 Milestone Check
 

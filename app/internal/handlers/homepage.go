@@ -23,6 +23,8 @@ type homepageData struct {
 	Version     string
 	Port        string
 	AccentColor string
+	VIPAddress  string
+	DNSName     string
 }
 
 var accentColors = map[string]string{
@@ -64,6 +66,8 @@ func (h *Handlers) Homepage(w http.ResponseWriter, r *http.Request) {
 		Version:     h.cfg.Version,
 		Port:        h.cfg.Port,
 		AccentColor: accentColorFor(h.cfg.ServerColor),
+		VIPAddress:  vipAddress,
+		DNSName:     dnsName,
 	}
 
 	var buf bytes.Buffer

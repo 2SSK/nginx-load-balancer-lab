@@ -112,6 +112,116 @@
     flex-direction: column;
     min-width: 0;
   }
+
+  /* ─── Control Room ─── */
+  .control-room {
+    flex-shrink: 0;
+    max-height: 60vh;
+    overflow-y: auto;
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 1.25rem 1.25rem;
+  }
+  .cr-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0.85rem;
+  }
+  .cr-title { font-weight: 600; font-size: 0.95rem; }
+  .cr-vip { font-family: var(--mono); font-size: 0.76rem; color: var(--fg-dim); }
+  .cr-vip code { color: var(--fg); font-weight: 600; }
+
+  .cr-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .server-card {
+    background: var(--bg-dark);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1rem;
+  }
+  .card-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
+  .card-host { font-family: var(--mono); font-weight: 600; font-size: 0.84rem; flex: 1; }
+  .role-badge {
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    text-transform: uppercase;
+  }
+  .role-badge.master { background: rgba(46, 125, 50, 0.16); color: var(--green); }
+  .role-badge.backup { background: rgba(97, 114, 176, 0.16); color: var(--fg-dim); }
+  .card-body { margin-bottom: 0.75rem; }
+  .card-row { display: flex; justify-content: space-between; font-size: 0.78rem; padding: 0.15rem 0; }
+  .card-row .label { color: var(--fg-dim); }
+  .card-row .value { font-family: var(--mono); font-weight: 600; }
+  .card-actions { display: flex; }
+  .cr-btn {
+    font-family: var(--sans);
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 0.4rem 0.75rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--fg);
+    cursor: pointer;
+  }
+  .cr-btn:hover { background: var(--bg-highlight); }
+  .cr-btn.danger { border-color: var(--red); color: var(--red); }
+  .cr-btn.secondary { color: var(--fg-dim); }
+  .cr-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .cr-traffic, .cr-events {
+    background: var(--bg-dark);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.85rem 1rem;
+    margin-bottom: 1rem;
+  }
+  .cr-events { margin-bottom: 0; }
+  .cr-traffic-head, .cr-events-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.6rem;
+    font-weight: 600;
+    font-size: 0.82rem;
+  }
+  .cr-traffic-controls { display: flex; gap: 0.5rem; }
+  .cr-dist-bar {
+    display: flex;
+    height: 10px;
+    border-radius: 5px;
+    overflow: hidden;
+    background: var(--border);
+    margin-bottom: 0.35rem;
+  }
+  .cr-dist-seg { height: 100%; transition: width 0.3s ease; }
+  .cr-dist-labels {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--fg-dim);
+    margin-bottom: 0.7rem;
+  }
+  .cr-traffic-log, .cr-events-log {
+    max-height: 150px;
+    overflow-y: auto;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    line-height: 1.7;
+  }
+  .cr-events-log { color: var(--fg-dim); }
+  .cr-traffic-line strong { font-weight: 700; }
+
   .toolbar {
     height: var(--header-h);
     flex-shrink: 0;
@@ -188,6 +298,66 @@
     </nav>
   </aside>
   <main>
+    <div class="control-room">
+      <div class="cr-header">
+        <div class="cr-title">Cluster &amp; Load Balancer</div>
+        <div class="cr-vip">Virtual IP <code>{{.VIPAddress}}</code> → <code>{{.DNSName}}</code></div>
+      </div>
+
+      <div class="cr-cards" id="crCards">
+        <div class="server-card" id="card0">
+          <div class="card-head">
+            <span class="dot" id="card0Dot"></span>
+            <span class="card-host" id="card0Host">{{.Hostname}}</span>
+            <span class="role-badge backup" id="card0Role">—</span>
+          </div>
+          <div class="card-body">
+            <div class="card-row"><span class="label">Health</span><span class="value badge" id="card0Health">—</span></div>
+            <div class="card-row"><span class="label">Requests served</span><span class="value" id="card0Count">0</span></div>
+          </div>
+          <div class="card-actions">
+            <button class="cr-btn" id="card0Toggle" disabled>—</button>
+          </div>
+        </div>
+
+        <div class="server-card" id="card1">
+          <div class="card-head">
+            <span class="dot" id="card1Dot"></span>
+            <span class="card-host" id="card1Host">(waiting…)</span>
+            <span class="role-badge backup" id="card1Role">—</span>
+          </div>
+          <div class="card-body">
+            <div class="card-row"><span class="label">Health</span><span class="value badge" id="card1Health">—</span></div>
+            <div class="card-row"><span class="label">Requests served</span><span class="value" id="card1Count">0</span></div>
+          </div>
+          <div class="card-actions">
+            <button class="cr-btn" id="card1Toggle" disabled>—</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cr-traffic">
+        <div class="cr-traffic-head">
+          <span>Live Traffic (via nginx load balancer)</span>
+          <div class="cr-traffic-controls">
+            <button class="cr-btn secondary" id="sendOneBtn">Send One</button>
+            <button class="cr-btn" id="trafficToggleBtn">Start Traffic</button>
+          </div>
+        </div>
+        <div class="cr-dist-bar">
+          <div class="cr-dist-seg" id="distSeg0" style="width:50%;background:var(--border)"></div>
+          <div class="cr-dist-seg" id="distSeg1" style="width:50%;background:var(--border)"></div>
+        </div>
+        <div class="cr-dist-labels" id="distLabels"><span class="placeholder">no traffic yet</span><span></span></div>
+        <div class="cr-traffic-log" id="trafficLog"><div class="placeholder">click "Send One" or "Start Traffic" — requests will appear here with which server answered</div></div>
+      </div>
+
+      <div class="cr-events">
+        <div class="cr-events-head">Event Log</div>
+        <div class="cr-events-log" id="eventLog"><div class="placeholder">failover / recovery events will appear here</div></div>
+      </div>
+    </div>
+
     <div class="toolbar" id="toolbar"><span class="placeholder">Select an endpoint to see its response</span></div>
     <pre id="output"><span class="placeholder">response will appear here</span></pre>
   </main>
@@ -265,6 +435,238 @@
     var btn = e.target.closest('.endpoint');
     if (btn) run(btn);
   });
+})();
+
+// ─── Control Room ───
+// Cards are keyed by HOSTNAME, not by "self"/"peer" position. If this page
+// was loaded via the load-balanced VIP, every fetch (including these status
+// polls) can independently land on either backend — so "self" in one poll's
+// response might be "peer" in the next. Keying by hostname keeps each card
+// visually stable regardless of which backend happens to answer a given poll.
+(function () {
+  var nodes = {};      // hostname -> {...NodeStatus, role: 'self'|'peer'}
+  var cardOrder = [];  // stable left-to-right hostname order, sorted once both are known
+  var trafficCounts = {}; // hostname -> request count
+
+  // Seed card 0 with this page's own render-time identity so there's no
+  // flash of "waiting…" for at least one of the two cards before the first poll.
+  nodes["{{.Hostname}}"] = {
+    hostname: "{{.Hostname}}",
+    server_color: "{{.ServerColor}}",
+    reachable: true,
+    healthy: true,
+    hung: false,
+    holds_vip: false,
+    role: 'self'
+  };
+  cardOrder.push("{{.Hostname}}");
+
+  function accentFor(color) {
+    if (color === 'blue') return '#2959aa';
+    if (color === 'red') return '#8c4351';
+    return '#6172b0';
+  }
+
+  function healthInfo(node) {
+    if (!node.reachable) return { text: 'Unreachable', cls: 's5' };
+    if (node.hung) return { text: 'Hung', cls: 's5' };
+    if (!node.healthy) return { text: 'Unhealthy', cls: 's4' };
+    return { text: 'Healthy', cls: 's2' };
+  }
+
+  function logEvent(msg) {
+    var el = document.getElementById('eventLog');
+    var ph = el.querySelector('.placeholder');
+    if (ph) ph.remove();
+    var line = document.createElement('div');
+    line.className = 'cr-event-line';
+    line.textContent = new Date().toLocaleTimeString() + ' — ' + msg;
+    el.insertBefore(line, el.firstChild);
+    while (el.children.length > 30) el.removeChild(el.lastChild);
+  }
+
+  function upsertNode(status, role) {
+    if (!status || !status.hostname) return;
+    var prev = nodes[status.hostname];
+    nodes[status.hostname] = Object.assign({}, status, { role: role });
+
+    if (cardOrder.indexOf(status.hostname) === -1) {
+      cardOrder.push(status.hostname);
+      cardOrder.sort();
+    }
+
+    if (prev) {
+      if (prev.holds_vip !== status.holds_vip) {
+        logEvent(status.hostname + (status.holds_vip ? ' became MASTER — now holds the VIP' : ' stepped down to BACKUP'));
+      }
+      var prevHealthy = prev.reachable && !prev.hung && prev.healthy;
+      var nowHealthy = status.reachable && !status.hung && status.healthy;
+      if (prevHealthy !== nowHealthy) {
+        logEvent(status.hostname + (nowHealthy ? ' recovered — healthy again' : ' became unhealthy / unresponsive'));
+      }
+    }
+  }
+
+  function renderCard(prefix, node) {
+    var hostEl = document.getElementById(prefix + 'Host');
+    var dotEl = document.getElementById(prefix + 'Dot');
+    var roleEl = document.getElementById(prefix + 'Role');
+    var healthEl = document.getElementById(prefix + 'Health');
+    var toggleBtn = document.getElementById(prefix + 'Toggle');
+
+    if (!node) {
+      hostEl.textContent = '(waiting…)';
+      toggleBtn.disabled = true;
+      toggleBtn.textContent = '—';
+      return;
+    }
+
+    hostEl.textContent = node.hostname;
+    dotEl.style.background = accentFor(node.server_color);
+    roleEl.textContent = node.holds_vip ? 'MASTER' : 'BACKUP';
+    roleEl.className = 'role-badge ' + (node.holds_vip ? 'master' : 'backup');
+
+    var h = healthInfo(node);
+    healthEl.textContent = h.text;
+    healthEl.className = 'value badge ' + h.cls;
+
+    if (node.reachable) {
+      toggleBtn.disabled = false;
+      toggleBtn.textContent = node.hung ? 'Bring Online' : 'Take Offline';
+      toggleBtn.classList.toggle('danger', !node.hung);
+      toggleBtn.onclick = function () { toggleNode(node.hostname); };
+    } else {
+      toggleBtn.disabled = true;
+      toggleBtn.textContent = 'Unreachable';
+    }
+  }
+
+  function renderAll() {
+    renderCard('card0', nodes[cardOrder[0]]);
+    renderCard('card1', nodes[cardOrder[1]]);
+    updateTrafficDisplay();
+  }
+
+  function toggleNode(hostname) {
+    var node = nodes[hostname];
+    if (!node) return;
+    var goingOffline = !node.hung;
+    var msg = goingOffline
+      ? ('Take ' + hostname + ' offline (simulate a hang)? nginx and keepalived will react live. Continue?')
+      : ('Bring ' + hostname + ' back online?');
+    if (goingOffline && !window.confirm(msg)) return;
+
+    // Named-target routing: this fetch is itself load-balanced (the page was
+    // loaded through nginx), so it can land on EITHER backend regardless of
+    // which one last described "hostname" as self/peer. /cluster/target/*
+    // takes an explicit ?host= and figures out locally, on whichever backend
+    // receives it, whether that's itself or its peer — so the action always
+    // reaches the right physical node no matter which one nginx picked.
+    var path = '/cluster/target/' + (goingOffline ? 'hang/on' : 'hang/off') + '?host=' + encodeURIComponent(hostname);
+    fetch(path, { method: 'POST' }).then(pollCluster, pollCluster);
+  }
+
+  async function pollCluster() {
+    try {
+      var res = await fetch('/cluster/status', { headers: { 'Accept': 'application/json' } });
+      var data = await res.json();
+      upsertNode(data.self, 'self');
+      upsertNode(data.peer, 'peer');
+      renderAll();
+    } catch (e) {
+      // transient poll failure — next interval will retry
+    }
+  }
+
+  function updateTrafficDisplay() {
+    var h0 = cardOrder[0], h1 = cardOrder[1];
+    var c0 = (h0 && trafficCounts[h0]) || 0;
+    var c1 = (h1 && trafficCounts[h1]) || 0;
+
+    var c0El = document.getElementById('card0Count');
+    var c1El = document.getElementById('card1Count');
+    if (c0El) c0El.textContent = c0;
+    if (c1El) c1El.textContent = c1;
+
+    var total = c0 + c1;
+    var seg0 = document.getElementById('distSeg0');
+    var seg1 = document.getElementById('distSeg1');
+    var labels = document.getElementById('distLabels');
+
+    if (total === 0) {
+      seg0.style.width = '50%'; seg0.style.background = 'var(--border)';
+      seg1.style.width = '50%'; seg1.style.background = 'var(--border)';
+      labels.innerHTML = '<span class="placeholder">no traffic yet</span><span></span>';
+      return;
+    }
+
+    var p0 = Math.round((c0 / total) * 100);
+    var p1 = 100 - p0;
+    seg0.style.width = p0 + '%';
+    seg0.style.background = accentFor(nodes[h0] && nodes[h0].server_color);
+    seg1.style.width = p1 + '%';
+    seg1.style.background = accentFor(nodes[h1] && nodes[h1].server_color);
+    labels.innerHTML =
+      '<span>' + (h0 || '—') + ': ' + c0 + ' (' + p0 + '%)</span>' +
+      '<span>' + (h1 ? (h1 + ': ' + c1 + ' (' + p1 + '%)') : '') + '</span>';
+  }
+
+  function addTrafficLogLine(hostname, status, ms) {
+    var log = document.getElementById('trafficLog');
+    var ph = log.querySelector('.placeholder');
+    if (ph) ph.remove();
+
+    var line = document.createElement('div');
+    line.className = 'cr-traffic-line';
+    var cls = badgeClassFor(status);
+    line.innerHTML = new Date().toLocaleTimeString() + ' → <strong>' + hostname + '</strong> ' +
+      '<span class="badge ' + cls + '">' + (status || 'ERR') + '</span> ' +
+      '<span class="placeholder">' + ms + 'ms</span>';
+    log.insertBefore(line, log.firstChild);
+    while (log.children.length > 15) log.removeChild(log.lastChild);
+  }
+
+  function badgeClassFor(status) {
+    if (!status) return 's5';
+    if (status >= 500) return 's5';
+    if (status >= 400) return 's4';
+    if (status >= 300) return 's3';
+    return 's2';
+  }
+
+  async function sendOneRequest() {
+    var started = performance.now();
+    try {
+      var res = await fetch('/', { headers: { 'Accept': 'application/json' } });
+      var elapsed = Math.round(performance.now() - started);
+      var body = await res.json().catch(function () { return {}; });
+      var hostname = body.hostname || res.headers.get('x-upstream-server') || '(unknown)';
+
+      trafficCounts[hostname] = (trafficCounts[hostname] || 0) + 1;
+      addTrafficLogLine(hostname, res.status, elapsed);
+      updateTrafficDisplay();
+    } catch (e) {
+      addTrafficLogLine('(no response)', 0, Math.round(performance.now() - started));
+    }
+  }
+
+  var trafficTimer = null;
+  document.getElementById('sendOneBtn').addEventListener('click', sendOneRequest);
+  document.getElementById('trafficToggleBtn').addEventListener('click', function () {
+    var btn = this;
+    if (trafficTimer) {
+      clearInterval(trafficTimer);
+      trafficTimer = null;
+      btn.textContent = 'Start Traffic';
+    } else {
+      trafficTimer = setInterval(sendOneRequest, 400);
+      btn.textContent = 'Stop Traffic';
+    }
+  });
+
+  renderAll();
+  pollCluster();
+  setInterval(pollCluster, 1200);
 })();
 </script>
 </body>

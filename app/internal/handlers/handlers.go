@@ -65,6 +65,13 @@ func (h *Handlers) Mux() *http.ServeMux {
 	mux.HandleFunc("/crash", h.Crash)
 	mux.HandleFunc("/hang/on", h.HangOn)
 	mux.HandleFunc("/hang/off", h.HangOff)
+	mux.HandleFunc("/cluster/node", h.ClusterNode)
+	mux.HandleFunc("/cluster/status", h.ClusterStatus)
+	mux.HandleFunc("/cluster/peer/hang/on", h.PeerHangOn)
+	mux.HandleFunc("/cluster/peer/hang/off", h.PeerHangOff)
+	mux.HandleFunc("/cluster/peer/crash", h.PeerCrash)
+	mux.HandleFunc("/cluster/target/hang/on", h.TargetHangOn)
+	mux.HandleFunc("/cluster/target/hang/off", h.TargetHangOff)
 	mux.Handle("/metrics", promhttp.Handler())
 
 	return mux

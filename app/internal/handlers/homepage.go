@@ -12,10 +12,10 @@ import (
 	"nginx-lab/internal/middleware"
 )
 
-//go:embed templates/homepage.html.tmpl
+//go:embed templates/homepage.html.tmpl templates/partials/*.tmpl
 var homepageFS embed.FS
 
-var homepageTmpl = template.Must(template.ParseFS(homepageFS, "templates/homepage.html.tmpl"))
+var homepageTmpl = template.Must(template.ParseFS(homepageFS, "templates/homepage.html.tmpl", "templates/partials/*.tmpl"))
 
 type homepageData struct {
 	Hostname    string

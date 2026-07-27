@@ -1,0 +1,40 @@
+{{define "traffic"}}
+<div class="cr-left">
+  <div class="cr-traffic">
+    <div class="cr-traffic-head">Live Traffic (via nginx load balancer)</div>
+    <div class="cr-traffic-controls">
+      <select class="cr-select" id="trafficEndpoint">
+        <option value="/">GET /</option>
+        <option value="/health">GET /health</option>
+        <option value="/ready">GET /ready</option>
+        <option value="/env">GET /env</option>
+        <option value="/headers">GET /headers</option>
+        <option value="/metrics">GET /metrics</option>
+        <option value="/delay/1">GET /delay/1</option>
+        <option value="/random-error">GET /random-error</option>
+        <option value="/status/200">GET /status/200</option>
+        <option value="/status/404">GET /status/404</option>
+        <option value="/status/500">GET /status/500</option>
+      </select>
+      <button class="cr-btn secondary" id="sendOneBtn">Send One</button>
+      <button class="cr-btn" id="trafficToggleBtn">Start Traffic</button>
+    </div>
+    <div class="cr-dist-bar">
+      <div class="cr-dist-seg" id="distSeg0" style="width:50%;background:var(--border)"></div>
+      <div class="cr-dist-seg" id="distSeg1" style="width:50%;background:var(--border)"></div>
+    </div>
+    <div class="cr-dist-labels" id="distLabels"><span class="placeholder">no traffic yet</span><span></span></div>
+    <div class="cr-traffic-log" id="trafficLog"><div class="placeholder">pick an endpoint above, then "Send One" or "Start Traffic" — requests will appear here with which server answered</div></div>
+  </div>
+
+  <div class="cr-events">
+    <div class="cr-events-head">Event Log</div>
+    <div class="cr-events-log" id="eventLog"><div class="placeholder">failover / recovery events will appear here</div></div>
+  </div>
+</div>
+
+<div class="cr-right">
+  <div class="toolbar" id="toolbar"><span class="placeholder">Select an endpoint to see its response</span></div>
+  <pre id="output"><span class="placeholder">response will appear here</span></pre>
+</div>
+{{end}}

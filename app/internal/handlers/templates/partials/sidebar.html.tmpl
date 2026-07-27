@@ -1,0 +1,32 @@
+{{define "sidebar"}}
+<nav id="nav">
+  <h2>Core</h2>
+  <button class="endpoint" data-method="GET" data-path="/"><span class="method">GET</span><span class="path">/</span></button>
+  <button class="endpoint" data-method="GET" data-path="/health"><span class="method">GET</span><span class="path">/health</span></button>
+  <button class="endpoint" data-method="GET" data-path="/ready"><span class="method">GET</span><span class="path">/ready</span></button>
+  <button class="endpoint" data-method="GET" data-path="/env"><span class="method">GET</span><span class="path">/env</span></button>
+  <button class="endpoint" data-method="GET" data-path="/metrics"><span class="method">GET</span><span class="path">/metrics</span></button>
+
+  <h2>Health Toggle</h2>
+  <button class="endpoint" data-method="POST" data-path="/health/fail"><span class="method">POST</span><span class="path">/health/fail</span></button>
+  <button class="endpoint" data-method="POST" data-path="/health/ok"><span class="method">POST</span><span class="path">/health/ok</span></button>
+
+  <h2>Debug</h2>
+  <button class="endpoint" data-method="GET" data-path="/headers"><span class="method">GET</span><span class="path">/headers</span></button>
+  <button class="endpoint" data-method="POST" data-path="/echo" data-body='{"hello":"world"}'><span class="method">POST</span><span class="path">/echo</span></button>
+
+  <h2>Demo</h2>
+  <button class="endpoint" data-method="GET" data-path="/delay/2"><span class="method">GET</span><span class="path">/delay/2</span></button>
+  <button class="endpoint" data-method="GET" data-path="/random-error"><span class="method">GET</span><span class="path">/random-error</span></button>
+  <button class="endpoint" data-method="GET" data-path="/status/500"><span class="method">GET</span><span class="path">/status/500</span></button>
+
+  <h2>Stress</h2>
+  <button class="endpoint" data-method="GET" data-path="/cpu?seconds=2"><span class="method">GET</span><span class="path">/cpu?seconds=2</span></button>
+  <button class="endpoint" data-method="GET" data-path="/memory?mb=5"><span class="method">GET</span><span class="path">/memory?mb=5</span></button>
+  <button class="endpoint danger" data-method="POST" data-path="/crash" data-confirm="This will terminate the server process. Continue?"><span class="method">POST</span><span class="path">/crash</span></button>
+
+  <h2>HA Testing</h2>
+  <button class="endpoint danger" data-method="POST" data-path="/hang/on" data-confirm="This makes THIS server unresponsive to everything (including /health) until /hang/off is clicked. Use it to test load balancer / keepalived failover. Continue?"><span class="method">POST</span><span class="path">/hang/on</span></button>
+  <button class="endpoint" data-method="POST" data-path="/hang/off"><span class="method">POST</span><span class="path">/hang/off</span></button>
+</nav>
+{{end}}

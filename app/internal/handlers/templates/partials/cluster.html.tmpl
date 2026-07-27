@@ -1,0 +1,38 @@
+{{define "cluster"}}
+<div class="cr-header">
+  <div class="cr-title">Cluster &amp; Load Balancer</div>
+  <div class="cr-vip">Virtual IP <code>{{.VIPAddress}}</code> → <code>{{.DNSName}}</code></div>
+</div>
+
+<div class="cr-cards" id="crCards">
+  <div class="server-card" id="card0">
+    <div class="card-head">
+      <span class="dot" id="card0Dot"></span>
+      <span class="card-host" id="card0Host">{{.Hostname}}</span>
+      <span class="role-badge backup" id="card0Role">—</span>
+    </div>
+    <div class="card-body">
+      <div class="card-row"><span class="label">Health</span><span class="value badge" id="card0Health">—</span></div>
+      <div class="card-row"><span class="label">Requests served</span><span class="value" id="card0Count">0</span></div>
+    </div>
+    <div class="card-actions">
+      <button class="cr-btn" id="card0Toggle" disabled>—</button>
+    </div>
+  </div>
+
+  <div class="server-card" id="card1">
+    <div class="card-head">
+      <span class="dot" id="card1Dot"></span>
+      <span class="card-host" id="card1Host">(waiting…)</span>
+      <span class="role-badge backup" id="card1Role">—</span>
+    </div>
+    <div class="card-body">
+      <div class="card-row"><span class="label">Health</span><span class="value badge" id="card1Health">—</span></div>
+      <div class="card-row"><span class="label">Requests served</span><span class="value" id="card1Count">0</span></div>
+    </div>
+    <div class="card-actions">
+      <button class="cr-btn" id="card1Toggle" disabled>—</button>
+    </div>
+  </div>
+</div>
+{{end}}

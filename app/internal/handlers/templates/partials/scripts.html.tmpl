@@ -1,0 +1,336 @@
+{{define "scripts"}}
+<script>
+(function () {
+  var nav = document.getElementById('nav');
+  var toolbar = document.getElementById('toolbar');
+  var output = document.getElementById('output');
+
+  function badgeClass(status) {
+    if (status >= 500) return 's5';
+    if (status >= 400) return 's4';
+    if (status >= 300) return 's3';
+    return 's2';
+  }
+
+  function prettyPrint(text, contentType) {
+    if (contentType && contentType.indexOf('application/json') !== -1) {
+      try {
+        return JSON.stringify(JSON.parse(text), null, 2);
+      } catch (e) {
+        return text;
+      }
+    }
+    return text;
+  }
+
+  async function run(btn) {
+    var method = btn.dataset.method || 'GET';
+    var path = btn.dataset.path;
+    var confirmMsg = btn.dataset.confirm;
+    var body = btn.dataset.body;
+
+    if (confirmMsg && !window.confirm(confirmMsg)) return;
+
+    Array.prototype.forEach.call(nav.querySelectorAll('.endpoint'), function (el) {
+      el.classList.remove('active');
+    });
+    btn.classList.add('active');
+
+    toolbar.textContent = method + ' ' + path + ' — loading…';
+    output.textContent = '';
+
+    var started = performance.now();
+    try {
+      var headers = { 'Accept': 'application/json' };
+      if (body) headers['Content-Type'] = 'application/json';
+
+      var res = await fetch(path, { method: method, headers: headers, body: body || undefined });
+      var elapsed = Math.round(performance.now() - started);
+      var contentType = res.headers.get('content-type') || '';
+      var text = await res.text();
+
+      var upstream = res.headers.get('x-upstream-server');
+      var upstreamHtml = upstream
+        ? ' <span class="badge s3">served by ' + upstream + '</span>'
+        : '';
+
+      toolbar.innerHTML = method + ' ' + path +
+        ' <span class="badge ' + badgeClass(res.status) + '">' + res.status + '</span>' +
+        ' <span class="placeholder">' + elapsed + 'ms</span>' + upstreamHtml;
+      output.textContent = prettyPrint(text, contentType);
+    } catch (err) {
+      var elapsed2 = Math.round(performance.now() - started);
+      toolbar.innerHTML = method + ' ' + path +
+        ' <span class="badge s5">ERR</span> <span class="placeholder">' + elapsed2 + 'ms</span>';
+      output.textContent = 'request failed: ' + err.message + '\n\n(the server may have just crashed on purpose)';
+    }
+  }
+
+  nav.addEventListener('click', function (e) {
+    var btn = e.target.closest('.endpoint');
+    if (btn) run(btn);
+  });
+})();
+
+(function () {
+  var nodes = {};
+  var cardOrder = [];
+  var trafficCounts = {};
+  var ipToHostname = {};
+
+  nodes["{{.Hostname}}"] = {
+    hostname: "{{.Hostname}}",
+    server_color: "{{.ServerColor}}",
+    reachable: true,
+    healthy: true,
+    hung: false,
+    holds_vip: false,
+    role: 'self'
+  };
+  cardOrder.push("{{.Hostname}}");
+
+  function accentFor(color) {
+    if (color === 'blue') return '#2959aa';
+    if (color === 'red') return '#8c4351';
+    return '#6172b0';
+  }
+
+  function healthInfo(node) {
+    if (!node.reachable) return { text: 'Unreachable', cls: 's5' };
+    if (node.hung) return { text: 'Hung', cls: 's5' };
+    if (!node.healthy) return { text: 'Unhealthy', cls: 's4' };
+    return { text: 'Healthy', cls: 's2' };
+  }
+
+  function logEvent(msg) {
+    var el = document.getElementById('eventLog');
+    var ph = el.querySelector('.placeholder');
+    if (ph) ph.remove();
+    var line = document.createElement('div');
+    line.className = 'cr-event-line';
+    line.textContent = new Date().toLocaleTimeString() + ' — ' + msg;
+    el.insertBefore(line, el.firstChild);
+    while (el.children.length > 30) el.removeChild(el.lastChild);
+  }
+
+  function upsertNode(status, role) {
+    if (!status || !status.hostname) return;
+    var prev = nodes[status.hostname];
+    nodes[status.hostname] = Object.assign({}, status, { role: role });
+
+    if (cardOrder.indexOf(status.hostname) === -1) {
+      cardOrder.push(status.hostname);
+      cardOrder.sort();
+    }
+
+    if (prev) {
+      if (prev.holds_vip !== status.holds_vip) {
+        logEvent(status.hostname + (status.holds_vip ? ' became MASTER — now holds the VIP' : ' stepped down to BACKUP'));
+      }
+      var prevHealthy = prev.reachable && !prev.hung && prev.healthy;
+      var nowHealthy = status.reachable && !status.hung && status.healthy;
+      if (prevHealthy !== nowHealthy) {
+        logEvent(status.hostname + (nowHealthy ? ' recovered — healthy again' : ' became unhealthy / unresponsive'));
+      }
+    }
+  }
+
+  function renderCard(prefix, node) {
+    var hostEl = document.getElementById(prefix + 'Host');
+    var dotEl = document.getElementById(prefix + 'Dot');
+    var roleEl = document.getElementById(prefix + 'Role');
+    var healthEl = document.getElementById(prefix + 'Health');
+    var toggleBtn = document.getElementById(prefix + 'Toggle');
+
+    if (!node) {
+      hostEl.textContent = '(waiting…)';
+      toggleBtn.disabled = true;
+      toggleBtn.textContent = '—';
+      return;
+    }
+
+    hostEl.textContent = node.hostname;
+    dotEl.style.background = accentFor(node.server_color);
+    roleEl.textContent = node.holds_vip ? 'MASTER' : 'BACKUP';
+    roleEl.className = 'role-badge ' + (node.holds_vip ? 'master' : 'backup');
+
+    var h = healthInfo(node);
+    healthEl.textContent = h.text;
+    healthEl.className = 'value badge ' + h.cls;
+
+    if (node.reachable) {
+      toggleBtn.disabled = false;
+      toggleBtn.textContent = node.hung ? 'Bring Online' : 'Take Offline';
+      toggleBtn.classList.toggle('danger', !node.hung);
+      toggleBtn.onclick = function () { toggleNode(node.hostname); };
+    } else {
+      toggleBtn.disabled = true;
+      toggleBtn.textContent = 'Unreachable';
+    }
+  }
+
+  function renderAll() {
+    renderCard('card0', nodes[cardOrder[0]]);
+    renderCard('card1', nodes[cardOrder[1]]);
+    updateTrafficDisplay();
+  }
+
+  function toggleNode(hostname) {
+    var node = nodes[hostname];
+    if (!node) return;
+    var goingOffline = !node.hung;
+    var msg = goingOffline
+      ? ('Take ' + hostname + ' offline (simulate a hang)? nginx and keepalived will react live. Continue?')
+      : ('Bring ' + hostname + ' back online?');
+    if (goingOffline && !window.confirm(msg)) return;
+
+    var path = '/cluster/target/' + (goingOffline ? 'hang/on' : 'hang/off') + '?host=' + encodeURIComponent(hostname);
+    fetch(path, { method: 'POST' }).then(pollCluster, pollCluster);
+  }
+
+  async function pollCluster() {
+    try {
+      var res = await fetch('/cluster/status', { headers: { 'Accept': 'application/json' } });
+      var upstream = res.headers.get('x-upstream-server');
+      var data = await res.json();
+
+      if (upstream && data.self && data.self.hostname) {
+        ipToHostname[upstream] = data.self.hostname;
+      }
+
+      upsertNode(data.self, 'self');
+      upsertNode(data.peer, 'peer');
+      renderAll();
+    } catch (e) {
+    }
+  }
+
+  function updateTrafficDisplay() {
+    var h0 = cardOrder[0], h1 = cardOrder[1];
+    var c0 = (h0 && trafficCounts[h0]) || 0;
+    var c1 = (h1 && trafficCounts[h1]) || 0;
+
+    var c0El = document.getElementById('card0Count');
+    var c1El = document.getElementById('card1Count');
+    if (c0El) c0El.textContent = c0;
+    if (c1El) c1El.textContent = c1;
+
+    var total = c0 + c1;
+    var seg0 = document.getElementById('distSeg0');
+    var seg1 = document.getElementById('distSeg1');
+    var labels = document.getElementById('distLabels');
+
+    if (total === 0) {
+      seg0.style.width = '50%'; seg0.style.background = 'var(--border)';
+      seg1.style.width = '50%'; seg1.style.background = 'var(--border)';
+      labels.innerHTML = '<span class="placeholder">no traffic yet</span><span></span>';
+      return;
+    }
+
+    var p0 = Math.round((c0 / total) * 100);
+    var p1 = 100 - p0;
+    seg0.style.width = p0 + '%';
+    seg0.style.background = accentFor(nodes[h0] && nodes[h0].server_color);
+    seg1.style.width = p1 + '%';
+    seg1.style.background = accentFor(nodes[h1] && nodes[h1].server_color);
+    labels.innerHTML =
+      '<span>' + (h0 || '—') + ': ' + c0 + ' (' + p0 + '%)</span>' +
+      '<span>' + (h1 ? (h1 + ': ' + c1 + ' (' + p1 + '%)') : '') + '</span>';
+  }
+
+  function addTrafficLogLine(path, hostname, status, ms) {
+    var log = document.getElementById('trafficLog');
+    var ph = log.querySelector('.placeholder');
+    if (ph) ph.remove();
+
+    var line = document.createElement('div');
+    line.className = 'cr-traffic-line';
+    var cls = badgeClassFor(status);
+    line.innerHTML = new Date().toLocaleTimeString() + ' <span class="path">' + path + '</span> → <strong>' + hostname + '</strong> ' +
+      '<span class="badge ' + cls + '">' + (status || 'ERR') + '</span> ' +
+      '<span class="placeholder">' + ms + 'ms</span>';
+    log.insertBefore(line, log.firstChild);
+    while (log.children.length > 15) log.removeChild(log.lastChild);
+  }
+
+  function badgeClassFor(status) {
+    if (!status) return 's5';
+    if (status >= 500) return 's5';
+    if (status >= 400) return 's4';
+    if (status >= 300) return 's3';
+    return 's2';
+  }
+
+  function resolveHostname(upstream, bodyHostname) {
+    if (bodyHostname) return bodyHostname;
+    if (upstream && ipToHostname[upstream]) return ipToHostname[upstream];
+    return upstream || '(unknown)';
+  }
+
+  function selectedTrafficPath() {
+    var sel = document.getElementById('trafficEndpoint');
+    return (sel && sel.value) || '/';
+  }
+
+  function showInResponseViewer(path, status, elapsed, upstream, text, contentType) {
+    var toolbar = document.getElementById('toolbar');
+    var output = document.getElementById('output');
+    var upstreamHtml = upstream ? ' <span class="badge s3">served by ' + upstream + '</span>' : '';
+
+    toolbar.innerHTML = 'GET ' + path +
+      ' <span class="badge ' + badgeClassFor(status) + '">' + (status || 'ERR') + '</span>' +
+      ' <span class="placeholder">' + elapsed + 'ms</span>' + upstreamHtml;
+
+    var pretty = text;
+    if (contentType && contentType.indexOf('application/json') !== -1) {
+      try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch (e) { }
+    }
+    output.textContent = pretty;
+  }
+
+  async function sendOneRequest() {
+    var path = selectedTrafficPath();
+    var started = performance.now();
+    try {
+      var res = await fetch(path, { headers: { 'Accept': 'application/json' } });
+      var elapsed = Math.round(performance.now() - started);
+      var upstream = res.headers.get('x-upstream-server');
+      var contentType = res.headers.get('content-type') || '';
+      var text = await res.text();
+
+      var bodyHostname = null;
+      try { bodyHostname = JSON.parse(text).hostname; } catch (e) { }
+
+      var hostname = resolveHostname(upstream, bodyHostname);
+
+      trafficCounts[hostname] = (trafficCounts[hostname] || 0) + 1;
+      addTrafficLogLine(path, hostname, res.status, elapsed);
+      updateTrafficDisplay();
+      showInResponseViewer(path, res.status, elapsed, upstream, text, contentType);
+    } catch (e) {
+      var elapsed2 = Math.round(performance.now() - started);
+      addTrafficLogLine(path, '(no response)', 0, elapsed2);
+      showInResponseViewer(path, 0, elapsed2, null, 'request failed: ' + e.message, '');
+    }
+  }
+
+  var trafficTimer = null;
+  document.getElementById('sendOneBtn').addEventListener('click', sendOneRequest);
+  document.getElementById('trafficToggleBtn').addEventListener('click', function () {
+    var btn = this;
+    if (trafficTimer) {
+      clearInterval(trafficTimer);
+      trafficTimer = null;
+      btn.textContent = 'Start Traffic';
+    } else {
+      trafficTimer = setInterval(sendOneRequest, 400);
+      btn.textContent = 'Stop Traffic';
+    }
+  });
+
+  renderAll();
+  pollCluster();
+  setInterval(pollCluster, 1200);
+})();
+</script>
+{{end}}

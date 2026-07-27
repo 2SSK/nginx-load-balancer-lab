@@ -77,7 +77,7 @@ func (h *Handlers) fetchPeerStatus(ctx context.Context) NodeStatus {
 		return NodeStatus{Reachable: false}
 	}
 
-	url := "http://" + h.cfg.PeerHost + ":8080/cluster/node"
+	url := "http://" + h.cfg.PeerHost + ":" + h.cfg.Port + "/cluster/node"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return NodeStatus{Hostname: h.cfg.PeerHost, Reachable: false}
@@ -120,7 +120,7 @@ func (h *Handlers) proxyToPeer(w http.ResponseWriter, r *http.Request, path stri
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 
-	url := "http://" + h.cfg.PeerHost + ":8080" + path
+	url := "http://" + h.cfg.PeerHost + ":" + h.cfg.Port + path
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, nil)
 	if err != nil {
 		http.Error(w, "failed to build peer request", http.StatusInternalServerError)

@@ -12,14 +12,6 @@ import (
 	"nginx-lab/internal/middleware"
 )
 
-// vipAddress must match the virtual_ipaddress set in
-// server/configs/keepalived.conf. dnsName is purely cosmetic (shown in the
-// dashboard banner) — it's whatever /etc/hosts entry you point at vipAddress.
-const (
-	vipAddress = "172.28.1.100"
-	dnsName    = "lab.local"
-)
-
 // peerHTTPClient has a short timeout so a hung or unreachable peer can never
 // block this server's own cluster endpoints for long.
 var peerHTTPClient = &http.Client{Timeout: 3 * time.Second}
@@ -36,7 +28,7 @@ type NodeStatus struct {
 
 // holdsVIP reports whether the VIP is currently assigned to any local
 // interface — i.e. whether keepalived has made this node MASTER.
-func holdsVIP() bool {
+func (h *Handlers) holdsVIP() bool {
 	addrs, err := net.InterfaceAddrs()
 	if err != nil {
 		slog.Error("failed to read interface addresses", "error", err)
@@ -44,7 +36,7 @@ func holdsVIP() bool {
 	}
 	for _, a := range addrs {
 		ipNet, ok := a.(*net.IPNet)
-		if ok && ipNet.IP.String() == vipAddress {
+		if ok && ipNet.IP.String() == h.cfg.VIPAddress {
 			return true
 		}
 	}
@@ -62,7 +54,7 @@ func (h *Handlers) selfStatus() NodeStatus {
 		Reachable:   true,
 		Healthy:     healthy,
 		Hung:        middleware.IsHung(),
-		HoldsVIP:    holdsVIP(),
+		HoldsVIP:    h.holdsVIP(),
 	}
 }
 

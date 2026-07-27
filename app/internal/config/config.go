@@ -13,6 +13,8 @@ type Config struct {
 	Port        string
 	Version     string
 	PeerHost    string
+	VIPAddress  string
+	DNSName     string
 }
 
 // Load resolves Config from environment variables, falling back to sane
@@ -48,11 +50,23 @@ func Load() (Config, error) {
 	// peer half of the cluster view.
 	peerHost := os.Getenv("PEER_HOST")
 
+	vipAddress := os.Getenv("VIP_ADDRESS")
+	if vipAddress == "" {
+		vipAddress = "172.28.1.100"
+	}
+
+	dnsName := os.Getenv("DNS_NAME")
+	if dnsName == "" {
+		dnsName = "lab.local"
+	}
+
 	return Config{
 		Hostname:    hostname,
 		ServerColor: serverColor,
 		Port:        port,
 		Version:     version,
 		PeerHost:    peerHost,
+		VIPAddress:  vipAddress,
+		DNSName:     dnsName,
 	}, nil
 }

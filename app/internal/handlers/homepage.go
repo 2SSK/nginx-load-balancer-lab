@@ -66,8 +66,8 @@ func (h *Handlers) Homepage(w http.ResponseWriter, r *http.Request) {
 		Version:     h.cfg.Version,
 		Port:        h.cfg.Port,
 		AccentColor: accentColorFor(h.cfg.ServerColor),
-		VIPAddress:  vipAddress,
-		DNSName:     dnsName,
+		VIPAddress:  h.cfg.VIPAddress,
+		DNSName:     h.cfg.DNSName,
 	}
 
 	var buf bytes.Buffer

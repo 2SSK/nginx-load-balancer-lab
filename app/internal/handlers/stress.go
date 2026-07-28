@@ -8,6 +8,28 @@ import (
 	"time"
 )
 
+// crashToken is the required token for the /crash endpoint, populated from
+// the CRASH_TOKEN env var at startup. An empty value (the default when
+// CRASH_TOKEN is unset) disables the check — /crash will still work without
+// a token, preserving lab convenience. Set CRASH_TOKEN to a non-empty value
+// in production-like environments to gate the endpoint.
+var crashToken = os.Getenv("CRASH_TOKEN")
+
+// requireCrashToken reports whether the request carries a valid crash token
+// (either because no token is configured, or because the X-Crash-Token
+// header matches). This prevents unauthorised process termination in shared
+// or exposed environments while keeping the lab easy to use locally.
+func requireCrashToken(w http.ResponseWriter, r *http.Request) bool {
+	if crashToken == "" {
+		return true
+	}
+	if r.Header.Get("X-Crash-Token") != crashToken {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
 // acquireStressSlot bounds how many /cpu and /memory requests may run at
 // once. Each request already caps its own resource use, but with no
 // concurrency limit those per-request caps multiply: enough simultaneous
@@ -85,8 +107,12 @@ func (h *Handlers) Memory(w http.ResponseWriter, r *http.Request) {
 }
 
 // Crash terminates the process — used to test container restart behavior.
+// Requires POST and, if CRASH_TOKEN is set, a matching X-Crash-Token header.
 func (h *Handlers) Crash(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+	if !requireCrashToken(w, r) {
 		return
 	}
 

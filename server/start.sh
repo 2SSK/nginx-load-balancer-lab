@@ -1,4 +1,9 @@
 #!/bin/bash
+set -e
+
+# ─── Validate nginx config before starting ───
+echo "Validating nginx configuration..."
+nginx -t || { echo "ERROR: Invalid nginx configuration"; exit 1; }
 
 # ─── Start nginx ───
 # -g daemon off keeps nginx in the foreground (required for Docker)
@@ -39,6 +44,13 @@ sed -e "s/__KEEPALIVED_STATE__/${KEEPALIVED_STATE:-BACKUP}/" \
     -e "s/__KEEPALIVED_PEER_IP__/${PEER_IP}/" \
     /etc/keepalived/keepalived.conf.tmpl > /etc/keepalived/keepalived.conf
 
+# ─── Validate keepalived config before starting ───
+echo "Validating keepalived configuration..."
+keepalived -t -f /etc/keepalived/keepalived.conf || {
+    echo "ERROR: Invalid keepalived configuration"
+    exit 1
+}
+
 keepalived --dont-fork --log-console &
 KEEPALIVED_PID=$!
 
@@ -46,7 +58,12 @@ KEEPALIVED_PID=$!
 # When Docker stops the container, it sends SIGTERM.
 # We forward it to all three processes so they shut down gracefully.
 cleanup() {
-    echo "Shutting down..."
+    echo "Shutting down gracefully..."
+
+    # Send nginx -s quit for graceful connection draining (as opposed to -s
+    # stop which drops connections immediately), then fall back to SIGTERM.
+    nginx -s quit 2>/dev/null || true
+
     kill $NGINX_PID $GO_PID $KEEPALIVED_PID 2>/dev/null
     wait $NGINX_PID $GO_PID $KEEPALIVED_PID 2>/dev/null
 }
@@ -66,4 +83,11 @@ EXIT_CODE=$?
 echo "A process exited (code $EXIT_CODE) — shutting down remaining processes..."
 cleanup
 
-exit $EXIT_CODE
+# Force non-zero exit code so Docker always restarts: a process that
+# terminates unexpectedly is always a restart event even if it happened to
+# clean up with exit code 0.
+if [ "$EXIT_CODE" -eq 0 ]; then
+    EXIT_CODE=1
+fi
+
+exit "$EXIT_CODE"

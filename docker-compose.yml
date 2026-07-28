@@ -6,7 +6,6 @@ services:
     container_name: ubuntu-server-01
     ports:
       - "8081:80"
-      - "8082:8080"
     environment:
       - HOSTNAME=ubuntu-server-01
       - SERVER_COLOR=blue
@@ -14,6 +13,7 @@ services:
       - KEEPALIVED_STATE=MASTER
       - KEEPALIVED_PRIORITY=101
       - PEER_HOST=ubuntu-server-02
+      - CRASH_TOKEN=${CRASH_TOKEN:-}
     cap_add:
       - NET_ADMIN
     networks:
@@ -33,7 +33,6 @@ services:
     container_name: ubuntu-server-02
     ports:
       - "8083:80"
-      - "8084:8080"
     environment:
       - HOSTNAME=ubuntu-server-02
       - SERVER_COLOR=red
@@ -41,6 +40,7 @@ services:
       - KEEPALIVED_STATE=BACKUP
       - KEEPALIVED_PRIORITY=100
       - PEER_HOST=ubuntu-server-01
+      - CRASH_TOKEN=${CRASH_TOKEN:-}
     cap_add:
       - NET_ADMIN
     networks:
@@ -54,7 +54,7 @@ services:
       start_period: 5s
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.2.0
     container_name: prometheus
     ports:
       - "9090:9090"
@@ -65,12 +65,12 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:11.5.0
     container_name: grafana
     ports:
       - "3000:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
     volumes:
       - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources
       - ./monitoring/grafana/dashboards:/etc/grafana/provisioning/dashboards
@@ -79,7 +79,7 @@ services:
     restart: unless-stopped
 
   nginx-exporter-01:
-    image: nginx/nginx-prometheus-exporter:latest
+    image: nginx/nginx-prometheus-exporter:1.4.0
     container_name: nginx-exporter-01
     command:
       - "--nginx.scrape-uri=http://ubuntu-server-01:80/nginx_status"
@@ -88,7 +88,7 @@ services:
     restart: unless-stopped
 
   nginx-exporter-02:
-    image: nginx/nginx-prometheus-exporter:latest
+    image: nginx/nginx-prometheus-exporter:1.4.0
     container_name: nginx-exporter-02
     command:
       - "--nginx.scrape-uri=http://ubuntu-server-02:80/nginx_status"
@@ -97,7 +97,7 @@ services:
     restart: unless-stopped
 
   node-exporter:
-    image: prom/node-exporter:latest
+    image: prom/node-exporter:v1.9.0
     container_name: node-exporter
     ports:
       - "9100:9100"

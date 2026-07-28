@@ -156,6 +156,13 @@ func (h *Handlers) PeerCrash(w http.ResponseWriter, r *http.Request) {
 	h.proxyToPeer(w, r, "/crash")
 }
 
+// allowedTarget reports whether host is a known cluster member that we are
+// allowed to target with hang/crash actions. This prevents the "host" query
+// parameter from being abused as an open proxy or SSRF vector.
+func (h *Handlers) allowedTarget(host string) bool {
+	return host == h.cfg.Hostname || host == h.cfg.PeerHost
+}
+
 // targetAction runs a hang on/off action against a specific node named by the
 // "host" query parameter, regardless of which server actually received this
 // request.
@@ -170,6 +177,12 @@ func (h *Handlers) PeerCrash(w http.ResponseWriter, r *http.Request) {
 // action deterministic no matter which one nginx picked.
 func (h *Handlers) targetAction(w http.ResponseWriter, r *http.Request, hang bool) {
 	target := r.URL.Query().Get("host")
+
+	if !h.allowedTarget(target) {
+		http.Error(w, "unknown or disallowed target host: "+target, http.StatusBadRequest)
+		return
+	}
+
 	switch target {
 	case h.cfg.Hostname:
 		// Handled locally. This path is always exempt from Hang (see
@@ -187,8 +200,6 @@ func (h *Handlers) targetAction(w http.ResponseWriter, r *http.Request, hang boo
 			path = "/hang/on"
 		}
 		h.proxyToPeer(w, r, path)
-	default:
-		http.Error(w, "unknown target host: "+target, http.StatusBadRequest)
 	}
 }
 

@@ -28,6 +28,12 @@ go.work.sum
 # env file
 .env
 
+# TLS certificates (regenerated locally)
+server/certs/server.key
+server/certs/server.crt
+server/certs/*.crt
+server/certs/*.key
+
 # Editor/IDE
 # .idea/
 # .vscode/

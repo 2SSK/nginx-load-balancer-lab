@@ -45,14 +45,34 @@ if [ -n "$PEER_HOST" ]; then
     fi
 fi
 
-echo "Starting keepalived (state=${KEEPALIVED_STATE:-BACKUP}, priority=${KEEPALIVED_PRIORITY:-100})..."
+# Validate KEEPALIVED_STATE before substitution (avoids sed injection).
+KEEPALIVED_STATE="${KEEPALIVED_STATE:-BACKUP}"
+case "$KEEPALIVED_STATE" in
+    MASTER|BACKUP) ;;
+    *) echo "ERROR: Invalid KEEPALIVED_STATE '$KEEPALIVED_STATE' (must be MASTER or BACKUP)"; exit 1 ;;
+esac
+
+# Validate KEEPALIVED_PRIORITY is a positive integer.
+KEEPALIVED_PRIORITY="${KEEPALIVED_PRIORITY:-100}"
+case "$KEEPALIVED_PRIORITY" in
+    ''|*[!0-9]*) echo "ERROR: KEEPALIVED_PRIORITY must be a positive integer, got '$KEEPALIVED_PRIORITY'"; exit 1 ;;
+esac
+
+echo "Starting keepalived (state=$KEEPALIVED_STATE, priority=$KEEPALIVED_PRIORITY)..."
 echo "  Self IP: $SELF_IP"
 echo "  Peer IP: ${PEER_IP:-<not resolved>}"
 
-sed -e "s/__KEEPALIVED_STATE__/${KEEPALIVED_STATE:-BACKUP}/" \
-    -e "s/__KEEPALIVED_PRIORITY__/${KEEPALIVED_PRIORITY:-100}/" \
-    -e "s/__KEEPALIVED_SRC_IP__/${SELF_IP}/" \
-    -e "s/__KEEPALIVED_PEER_IP__/${PEER_IP:-127.0.0.1}/" \
+# Substitute keepalived template using awk for safer variable handling
+# (avoids sed injection if env vars contain special characters).
+awk -v state="$KEEPALIVED_STATE" \
+    -v priority="$KEEPALIVED_PRIORITY" \
+    -v src_ip="$SELF_IP" \
+    -v peer_ip="${PEER_IP:-127.0.0.1}" \
+    '{ gsub(/__KEEPALIVED_STATE__/, state);
+       gsub(/__KEEPALIVED_PRIORITY__/, priority);
+       gsub(/__KEEPALIVED_SRC_IP__/, src_ip);
+       gsub(/__KEEPALIVED_PEER_IP__/, peer_ip);
+       print }' \
     /etc/keepalived/keepalived.conf.tmpl > /etc/keepalived/keepalived.conf
 
 # ─── Validate keepalived config before starting ───

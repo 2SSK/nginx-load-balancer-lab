@@ -3,6 +3,13 @@ global:
   evaluation_interval: 15s
   scrape_timeout: 10s
 
+# Storage retention — keep 15d of metrics, cap at 10GB to avoid filling disk.
+storage:
+  tsdb:
+    retention:
+      time: 15d
+      size: 10GB
+
 # Alerting configuration
 alerting:
   alertmanagers:
@@ -18,15 +25,15 @@ scrape_configs:
   - job_name: 'go-app'
     static_configs:
       - targets:
-        - ubuntu-server-01:8080
-        - ubuntu-server-02:8080
+        # Scrape through nginx HTTPS port so rate limiting and security
+        # headers from nginx apply to the /metrics endpoint. Requires the
+        # /metrics nginx location block (see nginx.conf).
+        - ubuntu-server-01:443
+        - ubuntu-server-02:443
     metrics_path: /metrics
-    # NOTE: scrapes Go app directly on port 8080 (bypasses nginx). This is
-    # intentional — Prometheus is on mgmt-net, and the Go app's port 8080
-    # is only reachable from within Docker networks, not from the host.
-    # If additional nginx-layer controls (auth, rate limiting) are needed
-    # for the metrics path, add an nginx location for /metrics and change
-    # the targets to point at nginx's HTTPS port instead.
+    scheme: https
+    tls_config:
+      insecure_skip_verify: true
     scrape_timeout: 3s
 
   - job_name: 'nginx'

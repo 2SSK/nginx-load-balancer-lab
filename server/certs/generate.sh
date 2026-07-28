@@ -12,7 +12,7 @@
 set -e
 
 CERT_DIR="$(cd "$(dirname "$0")" && pwd)"
-DAYS_VALID=${CERT_DAYS:-3650}  # 10 years for lab; use 90 for LE in production
+DAYS_VALID=${CERT_DAYS:-90}  # 90-day validity; matches Let's Encrypt rotation cadence
 
 echo "Generating self-signed certificates in ${CERT_DIR}..."
 
@@ -23,7 +23,7 @@ openssl req -x509 \
     -days "${DAYS_VALID}" \
     -nodes \
     -subj "/C=US/ST=Lab/L=Lab/O=NGINX-LB-Lab/CN=lab.local" \
-    -addext "subjectAltName=DNS:lab.local,DNS:localhost,IP:172.28.1.100"
+    -addext "subjectAltName=DNS:lab.local,DNS:localhost,IP:172.28.0.200"
 
 # Restrict permissions
 chmod 600 "${CERT_DIR}/server.key"

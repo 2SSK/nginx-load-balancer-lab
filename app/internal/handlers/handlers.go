@@ -10,6 +10,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"nginx-lab/internal/config"
+	"nginx-lab/internal/middleware"
 )
 
 // Response is the JSON payload served by the root endpoint for non-browser clients.
@@ -72,6 +73,11 @@ func (h *Handlers) Mux() *http.ServeMux {
 	mux.HandleFunc("/cluster/peer/crash", h.PeerCrash)
 	mux.HandleFunc("/cluster/target/hang/on", h.TargetHangOn)
 	mux.HandleFunc("/cluster/target/hang/off", h.TargetHangOff)
+	mux.HandleFunc("/cluster/vrrp", h.VRRPState)
+
+	// Register VRRP gauge metric lazily, wired to the holdsVIP check.
+	middleware.RegisterVRRPGauge(h.holdsVIP)
+
 	mux.Handle("/metrics", promhttp.Handler())
 
 	return mux

@@ -536,6 +536,80 @@ func TestJSONEndpointsHaveContentType(t *testing.T) {
 	}
 }
 
+func TestVRRPState(t *testing.T) {
+	h := newTestHandlers()
+	req := httptest.NewRequest(http.MethodGet, "/cluster/vrrp", nil)
+	w := httptest.NewRecorder()
+	h.Mux().ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Errorf("status = %d, want %d", w.Code, http.StatusOK)
+	}
+
+	var result map[string]interface{}
+	if err := json.NewDecoder(w.Body).Decode(&result); err != nil {
+		t.Fatalf("failed to decode /cluster/vrrp: %v", err)
+	}
+
+	if result["hostname"] != "test-server" {
+		t.Errorf("hostname = %q, want %q", result["hostname"], "test-server")
+	}
+	if result["state"] != "BACKUP" {
+		t.Errorf("state = %q, want %q (no VIP in test env)", result["state"], "BACKUP")
+	}
+	if result["vip"] != "172.28.0.200" {
+		t.Errorf("vip = %q, want %q", result["vip"], "172.28.0.200")
+	}
+}
+
+func TestHealthToggleRequiresToken(t *testing.T) {
+	// Set a health token for this test
+	old := os.Getenv("HEALTH_TOKEN")
+	os.Setenv("HEALTH_TOKEN", "test-health-token")
+	healthToken = "test-health-token"
+	defer func() {
+		os.Unsetenv("HEALTH_TOKEN")
+		os.Setenv("HEALTH_TOKEN", old)
+		healthToken = ""
+	}()
+
+	h := newTestHandlers()
+
+	// POST /health/fail without token should be 403
+	req := httptest.NewRequest(http.MethodPost, "/health/fail", nil)
+	w := httptest.NewRecorder()
+	h.Mux().ServeHTTP(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("POST /health/fail without token status = %d, want %d", w.Code, http.StatusForbidden)
+	}
+
+	// POST /health/ok without token should be 403
+	req = httptest.NewRequest(http.MethodPost, "/health/ok", nil)
+	w = httptest.NewRecorder()
+	h.Mux().ServeHTTP(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("POST /health/ok without token status = %d, want %d", w.Code, http.StatusForbidden)
+	}
+
+	// POST /health/fail with wrong token should be 403
+	req = httptest.NewRequest(http.MethodPost, "/health/fail", nil)
+	req.Header.Set("X-Health-Token", "wrong-token")
+	w = httptest.NewRecorder()
+	h.Mux().ServeHTTP(w, req)
+	if w.Code != http.StatusForbidden {
+		t.Errorf("POST /health/fail with wrong token status = %d, want %d", w.Code, http.StatusForbidden)
+	}
+
+	// POST /health/fail with correct token should succeed
+	req = httptest.NewRequest(http.MethodPost, "/health/fail", nil)
+	req.Header.Set("X-Health-Token", "test-health-token")
+	w = httptest.NewRecorder()
+	h.Mux().ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Errorf("POST /health/fail with correct token status = %d, want %d", w.Code, http.StatusOK)
+	}
+}
+
 // itoa is a small helper to avoid importing strconv in tests.
 func itoa(n int) string {
 	if n == 0 {

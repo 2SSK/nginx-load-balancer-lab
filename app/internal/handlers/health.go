@@ -4,7 +4,14 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 )
+
+// healthToken gates the /health/fail and /health/ok endpoints. When set to a
+// non-empty value, callers must provide an X-Health-Token header matching this
+// value. When empty (the default), the endpoints are accessible without a token
+// for lab convenience.
+var healthToken = os.Getenv("HEALTH_TOKEN")
 
 // Health reports 200 unless FailHealth has toggled the server unhealthy.
 func (h *Handlers) Health(w http.ResponseWriter, r *http.Request) {
@@ -22,9 +29,23 @@ func (h *Handlers) Health(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// requireHealthToken checks whether the request carries a valid health token.
+// If healthToken is set and does not match, returns 403 Forbidden.
+func requireHealthToken(w http.ResponseWriter, r *http.Request) bool {
+	if healthToken != "" && r.Header.Get("X-Health-Token") != healthToken {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
 // FailHealth makes subsequent Health calls report unhealthy, for failover testing.
+// Requires POST and, if HEALTH_TOKEN is set, a matching X-Health-Token header.
 func (h *Handlers) FailHealth(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+	if !requireHealthToken(w, r) {
 		return
 	}
 
@@ -38,8 +59,12 @@ func (h *Handlers) FailHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 // OKHealth makes subsequent Health calls report healthy again.
+// Requires POST and, if HEALTH_TOKEN is set, a matching X-Health-Token header.
 func (h *Handlers) OKHealth(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
+		return
+	}
+	if !requireHealthToken(w, r) {
 		return
 	}
 

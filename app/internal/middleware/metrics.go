@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -31,6 +32,34 @@ var (
 func init() {
 	prometheus.MustRegister(httpRequestsTotal)
 	prometheus.MustRegister(httpRequestDuration)
+}
+
+var (
+	registerVRRPGaugeOnce sync.Once
+)
+
+// RegisterVRRPGauge registers a gauge that reports whether the current node
+// holds the keepalived VIP (1 = MASTER, 0 = BACKUP). Safe to call multiple
+// times — registration happens exactly once. Returns the gauge so callers
+// can update it.
+func RegisterVRRPGauge(holdsVIP func() bool) prometheus.GaugeFunc {
+	var gauge prometheus.GaugeFunc
+	registerVRRPGaugeOnce.Do(func() {
+		gauge = prometheus.NewGaugeFunc(
+			prometheus.GaugeOpts{
+				Name: "keepalived_vrrp_state",
+				Help: "Keepalived VRRP state: 1 = MASTER (holds VIP), 0 = BACKUP",
+			},
+			func() float64 {
+				if holdsVIP() {
+					return 1
+				}
+				return 0
+			},
+		)
+		prometheus.MustRegister(gauge)
+	})
+	return gauge
 }
 
 // sanitizePath collapses paths with unbounded dynamic segments (e.g.

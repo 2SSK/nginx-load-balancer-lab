@@ -18,6 +18,7 @@ fi
 
 PASS=0
 FAIL=0
+TOTAL_TESTS=5  # baseline + 4 tests
 C1="ubuntu-server-01"
 C2="ubuntu-server-02"
 VIP="172.28.0.200"
@@ -212,18 +213,15 @@ fi
 # ─── Summary ───
 
 header "Results"
-echo "  Passed: $PASS  Failed: $FAIL"
-
-if [ "$FAIL" -eq 0 ]; then
-    PASS=$((PASS + 1))
-fi
+PASS=$((TOTAL_TESTS - FAIL))
+echo "  Passed: $PASS/$TOTAL_TESTS  Failed: $FAIL"
 
 echo ""
 if [ "$FAIL" -eq 0 ]; then
-    echo -e "${GREEN}All HA tests passed.${NC}"
+    echo -e "${GREEN}All HA tests passed (${PASS}/${TOTAL_TESTS}).${NC}"
     exit 0
 else
-    echo -e "${RED}${FAIL} HA test(s) failed.${NC}"
+    echo -e "${RED}${FAIL} HA test(s) failed (${PASS}/${TOTAL_TESTS} passed).${NC}"
     echo "  Check container logs for details:"
     echo "    docker logs $C1 --tail 50"
     echo "    docker logs $C2 --tail 50"

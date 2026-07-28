@@ -219,3 +219,18 @@ func (h *Handlers) TargetHangOff(w http.ResponseWriter, r *http.Request) {
 	}
 	h.targetAction(w, r, false)
 }
+
+// VRRPState reports this node's keepalived VRRP state (MASTER or BACKUP).
+// Unlike /cluster/node, this endpoint returns only the VRRP-specific data so
+// Prometheus can scrape it without the overhead of the full node status.
+func (h *Handlers) VRRPState(w http.ResponseWriter, r *http.Request) {
+	state := "BACKUP"
+	if h.holdsVIP() {
+		state = "MASTER"
+	}
+	writeJSON(w, map[string]interface{}{
+		"hostname": h.cfg.Hostname,
+		"state":    state,
+		"vip":      h.cfg.VIPAddress,
+	})
+}

@@ -52,7 +52,7 @@ func Load() (Config, error) {
 
 	vipAddress := os.Getenv("VIP_ADDRESS")
 	if vipAddress == "" {
-		vipAddress = "172.28.1.100"
+		vipAddress = "172.28.0.200"
 	}
 
 	dnsName := os.Getenv("DNS_NAME")

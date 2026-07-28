@@ -1,6 +1,19 @@
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
+  scrape_timeout: 10s
+
+# Alerting configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+      # Add Alertmanager targets here when deployed, e.g.:
+      # - targets: ["alertmanager:9093"]
+
+# Rule files for alerting and recording
+rule_files:
+  - /etc/prometheus/alerting/alert-rules.yml
 
 scrape_configs:
   - job_name: 'go-app'
@@ -9,6 +22,8 @@ scrape_configs:
         - ubuntu-server-01:8080
         - ubuntu-server-02:8080
     metrics_path: /metrics
+    # Shorter timeout for the Go app since it can hang during simulation.
+    scrape_timeout: 3s
 
   - job_name: 'nginx'
     static_configs:

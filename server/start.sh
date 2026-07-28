@@ -5,16 +5,16 @@ set -e
 echo "Validating nginx configuration..."
 nginx -t || { echo "ERROR: Invalid nginx configuration"; exit 1; }
 
-# ─── Start nginx ───
-# -g daemon off keeps nginx in the foreground (required for Docker)
-# Without it, nginx would fork into background and the container would exit
+# ─── Start nginx as the nginx user ───
+# nginx master still needs root to bind to ports 80/443, but it drops to the
+# 'nginx' user for worker processes (via the 'user nginx;' directive).
 echo "Starting nginx..."
 nginx -g "daemon off;" &
 NGINX_PID=$!
 
-# ─── Start Go app ───
+# ─── Start Go app as the nginx user (non-root) ───
 echo "Starting Go app on port 8080..."
-/usr/local/bin/server &
+su -s /bin/sh nginx -c '/usr/local/bin/server' &
 GO_PID=$!
 
 # ─── Generate keepalived.conf from the template ───

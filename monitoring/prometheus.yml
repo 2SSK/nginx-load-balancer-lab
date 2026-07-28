@@ -7,9 +7,8 @@ global:
 alerting:
   alertmanagers:
     - static_configs:
-        - targets: []
-      # Add Alertmanager targets here when deployed, e.g.:
-      # - targets: ["alertmanager:9093"]
+        - targets:
+          - alertmanager:9093
 
 # Rule files for alerting and recording
 rule_files:
@@ -22,7 +21,12 @@ scrape_configs:
         - ubuntu-server-01:8080
         - ubuntu-server-02:8080
     metrics_path: /metrics
-    # Shorter timeout for the Go app since it can hang during simulation.
+    # NOTE: scrapes Go app directly on port 8080 (bypasses nginx). This is
+    # intentional — Prometheus is on mgmt-net, and the Go app's port 8080
+    # is only reachable from within Docker networks, not from the host.
+    # If additional nginx-layer controls (auth, rate limiting) are needed
+    # for the metrics path, add an nginx location for /metrics and change
+    # the targets to point at nginx's HTTPS port instead.
     scrape_timeout: 3s
 
   - job_name: 'nginx'
@@ -35,3 +39,18 @@ scrape_configs:
     static_configs:
       - targets:
         - node-exporter:9100
+
+  - job_name: 'vip-health'
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+        - https://172.28.0.200/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115

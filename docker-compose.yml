@@ -67,13 +67,28 @@ services:
       retries: 3
       start_period: 10s
 
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.26.0
+    container_name: blackbox-exporter
+    networks:
+      - mgmt-net
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.2.0
     container_name: prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./monitoring/alerting:/etc/prometheus/alerting
+    networks:
+      - mgmt-net
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.0
+    container_name: alertmanager
     networks:
       - mgmt-net
     restart: unless-stopped
@@ -82,7 +97,7 @@ services:
     image: grafana/grafana:11.5.0
     container_name: grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
     volumes:
@@ -114,7 +129,19 @@ services:
     image: prom/node-exporter:v1.9.0
     container_name: node-exporter
     ports:
-      - "9100:9100"
+      - "127.0.0.1:9100:9100"
+    networks:
+      - mgmt-net
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:3.4.0
+    container_name: promtail
+    volumes:
+      - ./monitoring/promtail/promtail-config.yml:/etc/promtail/config.yml
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/log:/var/log:ro
+    command: -config.file=/etc/promtail/config.yml
     networks:
       - mgmt-net
     restart: unless-stopped
@@ -123,7 +150,7 @@ services:
     image: grafana/loki:3.4.0
     container_name: loki
     ports:
-      - "3100:3100"
+      - "127.0.0.1:3100:3100"
     volumes:
       - ./monitoring/loki:/etc/loki
     command: -config.file=/etc/loki/loki-config.yml

@@ -9,10 +9,13 @@ import (
 )
 
 // crashToken is the required token for the /crash endpoint, populated from
-// the CRASH_TOKEN env var at startup. An empty value (the default when
-// CRASH_TOKEN is unset) disables the check — /crash will still work without
-// a token, preserving lab convenience. Set CRASH_TOKEN to a non-empty value
-// in production-like environments to gate the endpoint.
+// the CRASH_TOKEN env var at startup. When CRASH_TOKEN is unset (the
+// default), /crash returns 403 Forbidden — this prevents accidental
+// process termination in shared or exposed environments. Set CRASH_TOKEN
+// to a non-empty value to enable the endpoint:
+//
+//	export CRASH_TOKEN=$(openssl rand -hex 16)
+//	curl -X POST -H "X-Crash-Token: $CRASH_TOKEN" https://localhost:8443/crash
 var crashToken = os.Getenv("CRASH_TOKEN")
 
 // requireCrashToken reports whether the request carries a valid crash token
@@ -21,7 +24,8 @@ var crashToken = os.Getenv("CRASH_TOKEN")
 // or exposed environments while keeping the lab easy to use locally.
 func requireCrashToken(w http.ResponseWriter, r *http.Request) bool {
 	if crashToken == "" {
-		return true
+		http.Error(w, "crash disabled: set CRASH_TOKEN env var", http.StatusForbidden)
+		return false
 	}
 	if r.Header.Get("X-Crash-Token") != crashToken {
 		http.Error(w, "forbidden", http.StatusForbidden)

@@ -24,7 +24,12 @@ RUN CGO_ENABLED=0 GOOS=linux go build -o server .
 FROM ubuntu:24.04
 
 RUN apt-get update && \
-    apt-get install -y nginx curl keepalived iproute2 openssl && \
+    apt-get install -y --no-install-recommends \
+        nginx=1.24.* \
+        curl=8.5.* \
+        keepalived=2.2.* \
+        iproute2=6.1.* \
+        openssl=3.0.* && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 

@@ -1,13 +1,19 @@
-# ─── Prometheus / Alertmanager alerting rules ───
-# Place this file in Prometheus's rules directory, or use the
-# Grafana Alerting UI for a more visual workflow.
-
+# ─── Prometheus alerting rules ───
 groups:
   - name: nginx_lab_alerts
     interval: 30s
     rules:
 
-      # ─── Critical alerts (immediate response required) ───
+      # ─── Critical alerts ───
+
+      - alert: VIPUnavailable
+        expr: probe_success{target="vip-health"} == 0
+        for: 10s
+        labels:
+          severity: critical
+        annotations:
+          summary: "VIP health probe failed"
+          description: "Blackbox probe to https://172.28.0.200/health failed for >10s — VIP may be unassigned or both backends down."
 
       - alert: InstanceDown
         expr: up{job=~"go-app|nginx|node"} == 0
@@ -18,16 +24,16 @@ groups:
           summary: "Instance {{ $labels.instance }} is down"
           description: "{{ $labels.job }} target {{ $labels.instance }} has been unreachable for >30s."
 
-      - alert: VIPUnavailable
-        expr: absent(nginx_connections_active{job="nginx"})
-        for: 10s
+      - alert: VIPSplitBrain
+        expr: count(node_network_addresses{device="eth0"} == 1 and on(address) node_network_addresses{address=~"172.28.0.200.*"}) > 1
+        for: 5s
         labels:
           severity: critical
         annotations:
-          summary: "VIP or nginx is unavailable"
-          description: "No nginx metrics received — the VIP may be unassigned."
+          summary: "VIP split-brain detected"
+          description: "Both nodes report holding the VIP — VRRP advertisements may be lost."
 
-      # ─── Warning alerts (investigate during business hours) ───
+      # ─── Warning alerts ───
 
       - alert: HighErrorRate
         expr: |

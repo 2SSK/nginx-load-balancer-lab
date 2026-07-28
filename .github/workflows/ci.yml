@@ -1,5 +1,4 @@
-# ─── CI Pipeline: lint, test, build, scan ───
-# Runs on every push and pull request against the main branch.
+# ─── CI Pipeline: lint, test, build, scan, validate ───
 
 name: CI
 
@@ -11,7 +10,6 @@ on:
 
 env:
   GO_VERSION: "1.26"
-  GOOGLE_TAG: "1.26-alpine"
 
 jobs:
 
@@ -20,18 +18,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
-
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v6
         with:
           version: latest
           working-directory: ./app
           args: --timeout=5m
-
       - name: shellcheck
         run: |
           sudo apt-get update && sudo apt-get install -y shellcheck
@@ -42,43 +37,63 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
-
       - name: go vet
         run: go vet ./...
         working-directory: ./app
-
       - name: go test (race detection)
         run: go test -race -coverprofile=coverage.out -covermode=atomic ./...
         working-directory: ./app
-
       - name: Upload coverage
         uses: codecov/codecov-action@v4
         with:
           file: ./app/coverage.out
           fail_ci_if_error: false
 
+  validate:
+    name: Validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate nginx configuration
+        run: |
+          docker run --rm -v "$(pwd)/server/configs/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            nginx:1.27-alpine nginx -t
+      - name: Validate docker-compose config
+        run: docker compose config --quiet
+
   build:
     name: Build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Build Docker image
+      - name: Build Docker images
         run: docker compose build
-
-      - name: Validate docker-compose config
-        run: docker compose config --quiet
+      - name: Smoke test (integration)
+        run: |
+          docker compose up -d
+          echo "Waiting for stack to become healthy..."
+          for i in $(seq 1 30); do
+            if curl -sfk https://localhost:8443/health > /dev/null 2>&1; then
+              echo "Stack is healthy after ${i}s"
+              break
+            fi
+            sleep 2
+          done
+          curl -sfk https://localhost:8443/health
+          curl -sfk https://localhost:8443/
+          echo "Smoke test passed"
+      - name: Health check Prometheus targets
+        run: |
+          curl -sf http://127.0.0.1:9090/api/v1/targets | grep -q '"health":"up"'
 
   security-scan:
     name: Security Scan
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@master
         with:
@@ -86,12 +101,10 @@ jobs:
           scan-ref: '.'
           severity: 'CRITICAL,HIGH'
           exit-code: '1'
-
       - name: Run Gitleaks (secret scanning)
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Run govulncheck
         uses: golang/govulncheck-action@v1
         with:

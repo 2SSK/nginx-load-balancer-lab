@@ -25,23 +25,34 @@ GO_PID=$!
 
 SELF_IP=$(hostname -I | awk '{print $1}')
 
-# Resolve peer IP — the other server's container name.
-if [ "$HOSTNAME" = "ubuntu-server-01" ]; then
-    PEER_IP=$(getent hosts ubuntu-server-02 | awk '{print $1}')
-elif [ "$HOSTNAME" = "ubuntu-server-02" ]; then
-    PEER_IP=$(getent hosts ubuntu-server-01 | awk '{print $1}')
-else
-    PEER_IP=""
+# Resolve peer IP with retry loop for startup race.
+# Docker DNS may not have the peer's A record yet if the peer container
+# started moments ago. Retry up to 10 times with 2s intervals.
+PEER_IP=""
+if [ -n "$PEER_HOST" ]; then
+    echo "Resolving peer host '$PEER_HOST'..."
+    for i in $(seq 1 10); do
+        PEER_IP=$(getent hosts "$PEER_HOST" 2>/dev/null | awk '{print $1}')
+        if [ -n "$PEER_IP" ]; then
+            echo "  Resolved $PEER_HOST → $PEER_IP (attempt $i)"
+            break
+        fi
+        echo "  DNS not ready yet (attempt $i/10), waiting 2s..."
+        sleep 2
+    done
+    if [ -z "$PEER_IP" ]; then
+        echo "WARNING: Could not resolve $PEER_HOST after 10 attempts — keepalived will run without unicast peer."
+    fi
 fi
 
 echo "Starting keepalived (state=${KEEPALIVED_STATE:-BACKUP}, priority=${KEEPALIVED_PRIORITY:-100})..."
 echo "  Self IP: $SELF_IP"
-echo "  Peer IP: $PEER_IP"
+echo "  Peer IP: ${PEER_IP:-<not resolved>}"
 
 sed -e "s/__KEEPALIVED_STATE__/${KEEPALIVED_STATE:-BACKUP}/" \
     -e "s/__KEEPALIVED_PRIORITY__/${KEEPALIVED_PRIORITY:-100}/" \
     -e "s/__KEEPALIVED_SRC_IP__/${SELF_IP}/" \
-    -e "s/__KEEPALIVED_PEER_IP__/${PEER_IP}/" \
+    -e "s/__KEEPALIVED_PEER_IP__/${PEER_IP:-127.0.0.1}/" \
     /etc/keepalived/keepalived.conf.tmpl > /etc/keepalived/keepalived.conf
 
 # ─── Validate keepalived config before starting ───
@@ -54,6 +65,34 @@ keepalived -t -f /etc/keepalived/keepalived.conf || {
 keepalived --dont-fork --log-console &
 KEEPALIVED_PID=$!
 
+# ─── Healthcheck watchdog ───
+# Docker's healthcheck never triggers a restart on its own — it only marks
+# the container "unhealthy". This watchdog monitors the health endpoint and
+# forcefully exits if the app stays unhealthy too long, triggering a Docker
+# restart. This ensures self-healing even when keepalived is still up (and
+# thus `wait -n` alone wouldn't fire).
+watchdog_health() {
+    local failures=0
+    local max_failures=6  # ~60s of failures at 10s intervals
+    while true; do
+        sleep 10
+        if ! curl -sfk https://localhost/health > /dev/null 2>&1; then
+            failures=$((failures + 1))
+            echo "HEALTHCHECK WATCHDOG: health check failed ($failures/$max_failures)"
+            if [ "$failures" -ge "$max_failures" ]; then
+                echo "HEALTHCHECK WATCHDOG: too many failures, exiting to force restart..."
+                kill $NGINX_PID $GO_PID $KEEPALIVED_PID 2>/dev/null
+                exit 1
+            fi
+        else
+            # Reset on success
+            failures=0
+        fi
+    done
+}
+watchdog_health &
+WATCHDOG_PID=$!
+
 # ─── Trap SIGTERM/SIGINT ───
 # When Docker stops the container, it sends SIGTERM.
 # We forward it to all three processes so they shut down gracefully.
@@ -64,8 +103,8 @@ cleanup() {
     # stop which drops connections immediately), then fall back to SIGTERM.
     nginx -s quit 2>/dev/null || true
 
-    kill $NGINX_PID $GO_PID $KEEPALIVED_PID 2>/dev/null
-    wait $NGINX_PID $GO_PID $KEEPALIVED_PID 2>/dev/null
+    kill $NGINX_PID $GO_PID $KEEPALIVED_PID $WATCHDOG_PID 2>/dev/null
+    wait $NGINX_PID $GO_PID $KEEPALIVED_PID $WATCHDOG_PID 2>/dev/null
 }
 
 trap cleanup SIGTERM SIGINT
@@ -76,8 +115,8 @@ trap cleanup SIGTERM SIGINT
 # PID 1) never exits and Docker's `restart: unless-stopped` policy never
 # triggers. `wait -n` returns as soon as the first job exits, so a crash in
 # any one of the three brings down (and lets Docker restart) the whole
-# container.
-wait -n $NGINX_PID $GO_PID $KEEPALIVED_PID
+# container. The watchdog PID is included so its exit also triggers restart.
+wait -n $NGINX_PID $GO_PID $KEEPALIVED_PID $WATCHDOG_PID
 EXIT_CODE=$?
 
 echo "A process exited (code $EXIT_CODE) — shutting down remaining processes..."

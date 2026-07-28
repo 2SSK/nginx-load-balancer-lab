@@ -1,0 +1,22 @@
+# ─── Build context exclusions ───
+# Prevents secrets, git data, docs, and dev tooling from reaching the
+# Docker daemon — reduces build context size and eliminates secret-leak risk.
+
+.git/
+.gitignore
+.gitattributes
+*.md
+.env
+.env.example
+app/.env
+app/.env.example
+.claude/
+docs/
+runbooks/
+scripts/
+monitoring/
+overlays/
+base/
+TODO.md
+ROADMAP.md
+LICENSE

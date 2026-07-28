@@ -89,6 +89,22 @@ services:
   alertmanager:
     image: prom/alertmanager:v0.28.0
     container_name: alertmanager
+    environment:
+      - SMTP_USERNAME=${SMTP_USERNAME:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./monitoring/alertmanager:/etc/alertmanager
+    command:
+      - sh
+      - -c
+      - |
+        sed -e 's/$${SMTP_USERNAME}/'"$SMTP_USERNAME"'/g' \
+            -e 's/$${SMTP_PASSWORD}/'"$SMTP_PASSWORD"'/g' \
+            /etc/alertmanager/alertmanager.yml > /tmp/alertmanager.yml \
+        && exec alertmanager --config.file=/tmp/alertmanager.yml \
+               --storage.path=/alertmanager \
+               --cluster.listen-address=
     networks:
       - mgmt-net
     restart: unless-stopped

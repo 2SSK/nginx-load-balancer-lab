@@ -1,19 +1,26 @@
-# ─── Alertmanager configuration ───
-# Minimal config for the lab — routes all alerts to a log file placeholder.
-# Replace the webhook URL with Slack/PagerDuty/email for real notifications.
+# ─── Alertmanager configuration (envsubst template) ───
+# Variables like ${SMTP_USERNAME} are substituted at container startup
+# via envsubst in the docker-compose entrypoint. Set SMTP_USERNAME and
+# SMTP_PASSWORD in .env (which is gitignored).
+
+global:
+  smtp_from: "Alertmanager <${SMTP_USERNAME}>"
+  smtp_smarthost: "smtp.gmail.com:587"
+  smtp_auth_username: "${SMTP_USERNAME}"
+  smtp_auth_password: "${SMTP_PASSWORD}"
+  smtp_auth_identity: "${SMTP_USERNAME}"
+  smtp_require_tls: true
 
 route:
-  receiver: "default"
+  receiver: "email-alerts"
   group_wait: 30s
   group_interval: 5m
-  repeat_interval: 1h
+  repeat_interval: 4h
 
 receivers:
-  - name: "default"
-    # Currently logs all alerts to stdout (visible via docker logs alertmanager).
-    # Add real notification receiver here:
-    # slack_configs:
-    #   - api_url: "https://hooks.slack.com/services/..."
-    webhook_configs:
-      - url: "http://localhost:9093/alert-status"
+  - name: "email-alerts"
+    email_configs:
+      - to: "${SMTP_USERNAME}"
         send_resolved: true
+        headers:
+          subject: '[ALERT] {{ .GroupLabels.alertname | default "Prometheus Alert" }}'

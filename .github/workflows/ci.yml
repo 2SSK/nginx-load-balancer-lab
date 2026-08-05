@@ -59,8 +59,23 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate nginx configuration
         run: |
-          docker run --rm -v "$(pwd)/server/configs/nginx.conf:/etc/nginx/nginx.conf:ro" \
-            nginx:1.27-alpine nginx -t
+          # nginx -t must be able to (a) resolve the upstream hostnames and
+          # (b) load the TLS certificates, neither of which exists in a bare
+          # container outside the compose network. Stub both so validation
+          # runs standalone. Pin to the same nginx major version the runtime
+          # image ships (ubuntu:24.04 → nginx 1.24), so CI can't accept a
+          # syntax that production would reject (e.g. `listen ... http2`
+          # vs the 1.25.1+ `http2 on;` directive).
+          mkdir -p /tmp/nginx-certs
+          openssl req -x509 -newkey rsa:2048 -keyout /tmp/nginx-certs/server.key \
+            -out /tmp/nginx-certs/server.crt -days 1 -nodes \
+            -subj "/CN=lab.local"
+          docker run --rm \
+            -v "$(pwd)/server/configs/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            -v /tmp/nginx-certs:/etc/nginx/certs:ro \
+            --add-host=ubuntu-server-01:127.0.0.1 \
+            --add-host=ubuntu-server-02:127.0.0.1 \
+            nginx:1.24-alpine nginx -t
       - name: Validate docker-compose config
         run: docker compose config --quiet
 

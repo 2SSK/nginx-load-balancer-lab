@@ -97,6 +97,13 @@ services:
       - prometheus-data:/prometheus
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
       - ./monitoring/alerting:/etc/prometheus/alerting
+    # Retention is CLI-only in Prometheus 3.x (no storage.tsdb.retention
+    # YAML key). Keep 15d of metrics, cap at 10GB to avoid filling disk.
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=10GB
     depends_on:
       ubuntu-server-01:
         condition: service_started

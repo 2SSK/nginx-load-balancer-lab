@@ -1,13 +1,26 @@
 # ── Dev Override ──────────────────────────────────────────────────────────────
 #   docker compose -f docker-compose.yml -f docker-compose.override.yml up -d
 # ───────────────────────────────────────────────────────────────────────────────
+#
+# NOTE: This is an EXAMPLE, not a live dev loop. The Go binary is compiled
+# INTO the image (/usr/local/bin/server, see server/Dockerfile) — mounting
+# ./app does NOT hot-reload anything, because:
+#   1. No watcher/rebuild step exists; start.sh runs the prebuilt binary.
+#   2. The container never reads Go source at runtime.
+# To actually iterate on Go code, rebuild the image (fastest path) or bind-mount
+# a freshly-built binary over /usr/local/bin/server and restart the container.
+# Port 8080 is NOT published in docker-compose.yml either — reach the app
+# through the VIP/nginx (443) as a client would.
 
 services:
   ubuntu-server-01:
     volumes:
-      # Bind-mount nginx.conf so changes take effect without a rebuild
+      # Bind-mount nginx.conf so config changes don't need a rebuild.
+      # Takes effect on `docker exec ubuntu-server-01 nginx -s reload` (or
+      # container restart) — there is no automatic reload.
       - ./server/configs/nginx.conf:/etc/nginx/nginx.conf:ro
-      # Mount the app source for hot-reload during Go development
+      # Go source is provided as a convenience for in-container tooling only;
+      # it does not affect the running binary.
       - ./app:/app:delegated
 
   ubuntu-server-02:

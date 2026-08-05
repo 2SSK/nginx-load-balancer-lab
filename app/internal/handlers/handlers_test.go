@@ -173,12 +173,25 @@ func TestStatusEndpoint(t *testing.T) {
 func TestInvalidStatus(t *testing.T) {
 	h := newTestHandlers()
 
+	// Out-of-range (above 599)
 	req := httptest.NewRequest(http.MethodGet, "/status/999", nil)
 	w := httptest.NewRecorder()
 	h.Mux().ServeHTTP(w, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("status for out-of-range = %d, want %d", w.Code, http.StatusBadRequest)
+	}
+
+	// Informational 1xx codes must be rejected: net/http would answer with
+	// "100 Continue" + a trailing "200 OK" instead of the requested code.
+	for _, code := range []int{100, 101, 199} {
+		req = httptest.NewRequest(http.MethodGet, "/status/"+itoa(code), nil)
+		w = httptest.NewRecorder()
+		h.Mux().ServeHTTP(w, req)
+
+		if w.Code != http.StatusBadRequest {
+			t.Errorf("/status/%d status = %d, want %d (1xx rejected)", code, w.Code, http.StatusBadRequest)
+		}
 	}
 }
 

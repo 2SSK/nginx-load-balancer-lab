@@ -42,10 +42,15 @@ func (h *Handlers) RandomError(w http.ResponseWriter, r *http.Request) {
 }
 
 // Status returns the requested HTTP status code — used to test how nginx handles different responses.
+// 1xx codes are deliberately rejected: Go's net/http treats WriteHeader with a
+// 1xx code as an informational response and then sends a second, final status
+// (200) when the handler returns — so /status/100 would reply "100 Continue"
+// followed by "200 OK" instead of the requested code. Testing 1xx semantics
+// is also pointless here since nginx/proxies terminate and re-issue them.
 func (h *Handlers) Status(w http.ResponseWriter, r *http.Request) {
-	code, ok := parsePathInt(r.URL.Path, "/status/", 100, 599)
+	code, ok := parsePathInt(r.URL.Path, "/status/", 200, 599)
 	if !ok {
-		http.Error(w, "invalid status code: must be 100-599", http.StatusBadRequest)
+		http.Error(w, "invalid status code: must be 200-599", http.StatusBadRequest)
 		return
 	}
 

@@ -3,12 +3,10 @@ global:
   evaluation_interval: 15s
   scrape_timeout: 10s
 
-# Storage retention — keep 15d of metrics, cap at 10GB to avoid filling disk.
-storage:
-  tsdb:
-    retention:
-      time: 15d
-      size: 10GB
+# Storage retention (15d of metrics, 10GB cap) is configured via CLI flags
+# in docker-compose.yml: Prometheus 3.x has no storage.tsdb.retention key in
+# the config file — adding one here makes promtool/prometheus reject the
+# whole config at startup.
 
 # Alerting configuration
 alerting:
@@ -57,7 +55,13 @@ scrape_configs:
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target
+      # Keep the probed URL as the instance label...
       - source_labels: [__param_target]
         target_label: instance
+      # ...and also expose it as a stable `target` label, which the
+      # VIPUnavailable alert rule matches on. probe_success gets NO
+      # `target` label automatically — it only carries instance/job/module.
+      - source_labels: [__param_target]
+        target_label: target
       - target_label: __address__
         replacement: blackbox-exporter:9115

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"crypto/subtle"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -31,8 +32,14 @@ func (h *Handlers) Health(w http.ResponseWriter, r *http.Request) {
 
 // requireHealthToken checks whether the request carries a valid health token.
 // If healthToken is set and does not match, returns 403 Forbidden.
+// The comparison is constant-time (crypto/subtle) so a timing side channel
+// can't leak the token character by character.
 func requireHealthToken(w http.ResponseWriter, r *http.Request) bool {
-	if healthToken != "" && r.Header.Get("X-Health-Token") != healthToken {
+	if healthToken == "" {
+		return true
+	}
+	got := r.Header.Get("X-Health-Token")
+	if subtle.ConstantTimeCompare([]byte(got), []byte(healthToken)) != 1 {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return false
 	}

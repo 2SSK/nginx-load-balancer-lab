@@ -96,7 +96,7 @@ watchdog_health() {
     local max_failures=6  # ~60s of failures at 10s intervals
     while true; do
         sleep 10
-        if ! curl -sfk https://localhost/health > /dev/null 2>&1; then
+        if ! curl -sfk --max-time 2 https://localhost/health > /dev/null 2>&1; then
             failures=$((failures + 1))
             echo "HEALTHCHECK WATCHDOG: health check failed ($failures/$max_failures)"
             if [ "$failures" -ge "$max_failures" ]; then

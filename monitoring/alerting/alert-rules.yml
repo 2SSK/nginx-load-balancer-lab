@@ -7,7 +7,7 @@ groups:
       # ─── Critical alerts ───
 
       - alert: VIPUnavailable
-        expr: probe_success{target="vip-health"} == 0
+        expr: probe_success{job="vip-health"} == 0
         for: 10s
         labels:
           severity: critical
@@ -25,7 +25,13 @@ groups:
           description: "{{ $labels.job }} target {{ $labels.instance }} has been unreachable for >30s."
 
       - alert: VIPSplitBrain
-        expr: count(node_network_addresses{device="eth0"} == 1 and on(address) node_network_addresses{address=~"172.28.0.200.*"}) > 1
+        # keepalived_vrrp_state is the Go app's own 1/0 gauge per node
+        # (1 = holds the VIP). Two nodes both holding the VIP means VRRP
+        # advertisements were lost. This CANNOT be derived from node-exporter's
+        # network metrics: node-exporter runs in its own container and never
+        # sees the app servers' interfaces, so node_network_addresses would
+        # never reflect the VIP assignment.
+        expr: sum(keepalived_vrrp_state{job="go-app"}) > 1
         for: 5s
         labels:
           severity: critical

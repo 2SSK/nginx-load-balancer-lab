@@ -18,7 +18,6 @@ fi
 
 PASS=0
 FAIL=0
-TOTAL_TESTS=5  # baseline + 4 tests
 C1="ubuntu-server-01"
 C2="ubuntu-server-02"
 VIP="172.28.0.200"
@@ -29,7 +28,7 @@ RED='\033[0;31m'
 GREEN='\033[0;32m'
 NC='\033[0m' # No Color
 
-log()    { echo -e "  ${GREEN}✓${NC} $1"; }
+log()    { PASS=$((PASS + 1)); echo -e "  ${GREEN}✓${NC} $1"; }
 fail()   { echo -e "  ${RED}✗${NC} $1"; FAIL=$((FAIL + 1)); }
 header() { echo ""; echo "─── $1 ───"; }
 detail() { if [ "$VERBOSE" = true ]; then echo "       $1"; fi }
@@ -55,12 +54,14 @@ assert_healthy() {
 }
 
 assert_vip_reachable() {
-    # Check if VIP is reachable via the published HTTPS port on both servers
-    if curl -sfk "https://localhost:${VIP_PORT}/health" > /dev/null 2>&1; then
-        return 0
-    fi
-    # Also try port 8081 (HTTP redirects to HTTPS)
-    if curl -sf "http://localhost:8081/health" > /dev/null 2>&1; then
+    # Hit the VIRTUAL IP itself, on port 443. This is the whole point of
+    # the HA setup: after failover the VIP must still answer, regardless of
+    # which node holds it. It must NOT be localhost:8443 — that port is
+    # published only on server-01's host and stops answering whenever
+    # server-01's nginx is down, even though the VIP has already moved to
+    # the backup. The host can reach 172.28.0.200 because it routes into
+    # app-net via the Docker bridge.
+    if curl -sfk "https://${VIP}/health" > /dev/null 2>&1; then
         return 0
     fi
     return 1
@@ -213,15 +214,15 @@ fi
 # ─── Summary ───
 
 header "Results"
-PASS=$((TOTAL_TESTS - FAIL))
-echo "  Passed: $PASS/$TOTAL_TESTS  Failed: $FAIL"
+TOTAL=$((PASS + FAIL))
+echo "  Passed: $PASS/$TOTAL  Failed: $FAIL"
 
 echo ""
 if [ "$FAIL" -eq 0 ]; then
-    echo -e "${GREEN}All HA tests passed (${PASS}/${TOTAL_TESTS}).${NC}"
+    echo -e "${GREEN}All HA tests passed (${PASS}/${TOTAL}).${NC}"
     exit 0
 else
-    echo -e "${RED}${FAIL} HA test(s) failed (${PASS}/${TOTAL_TESTS} passed).${NC}"
+    echo -e "${RED}${FAIL} HA test(s) failed (${PASS}/${TOTAL} passed).${NC}"
     echo "  Check container logs for details:"
     echo "    docker logs $C1 --tail 50"
     echo "    docker logs $C2 --tail 50"

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"crypto/subtle"
 	"math/rand"
 	"net/http"
 	"os"
@@ -22,12 +23,15 @@ var crashToken = os.Getenv("CRASH_TOKEN")
 // (either because no token is configured, or because the X-Crash-Token
 // header matches). This prevents unauthorised process termination in shared
 // or exposed environments while keeping the lab easy to use locally.
+// The comparison is constant-time (crypto/subtle) so a timing side channel
+// can't leak the token character by character.
 func requireCrashToken(w http.ResponseWriter, r *http.Request) bool {
 	if crashToken == "" {
 		http.Error(w, "crash disabled: set CRASH_TOKEN env var", http.StatusForbidden)
 		return false
 	}
-	if r.Header.Get("X-Crash-Token") != crashToken {
+	got := r.Header.Get("X-Crash-Token")
+	if subtle.ConstantTimeCompare([]byte(got), []byte(crashToken)) != 1 {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return false
 	}

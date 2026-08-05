@@ -24,7 +24,12 @@ scrape_configs:
             stream: stream
       - labels:
           stream: ""
+      # The container_id is NOT in the log line — it's in the per-container
+      # log file path (/var/lib/docker/containers/<id>/*-log.json). Promtail
+      # exposes that path as the 'filename' source; the default regex source
+      # is the log line itself, which never matches the path pattern.
       - regex:
-          expression: '.*/var/lib/docker/containers/(?P<container_id>[^/]+)/.*'
+          source: filename
+          expression: '.*/containers/(?P<container_id>[^/]+)/.*'
       - labels:
           container_id: ""

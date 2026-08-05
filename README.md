@@ -124,7 +124,7 @@ For fast nginx config iteration, use the override to bind-mount configs:
 
 ```bash
 # docker-compose.override.yml (gitignored — for local dev only)
-cp docs/docker-compose.override.example.yml docker-compose.override.yml
+cp docker-compose.override.example.yml docker-compose.override.yml
 docker compose up -d
 docker compose exec ubuntu-server-01 nginx -s reload
 ```

@@ -28,6 +28,9 @@ go.work.sum
 # env file
 .env
 
+# Local dev override (README Development section)
+docker-compose.override.yml
+
 # TLS certificates (regenerated locally)
 server/certs/server.key
 server/certs/server.crt

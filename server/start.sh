@@ -23,7 +23,19 @@ GO_PID=$!
 # image at build time.
 # IPs are resolved dynamically via DNS (Docker Compose service names).
 
-SELF_IP=$(hostname -I | awk '{print $1}')
+# Detect the app-net interface/IP by matching against VIP_ADDRESS's /16 —
+# Docker does not guarantee eth0 is app-net (interface assignment order is
+# not fixed by compose file order), so picking "the first IP" or hardcoding
+# "eth0" can silently bind keepalived to the wrong network (e.g. mgmt-net),
+# breaking VRRP unicast and misrouting peer traffic onto the wrong bridge.
+APP_PREFIX=$(echo "$VIP_ADDRESS" | cut -d. -f1-2)
+KEEPALIVED_IFACE=$(ip -4 -o addr show | awk -v p="inet ${APP_PREFIX}\\." '$0 ~ p {print $2; exit}')
+if [ -z "$KEEPALIVED_IFACE" ]; then
+    echo "ERROR: Could not find an interface on the ${APP_PREFIX}.0.0/16 (app-net) subnet"
+    exit 1
+fi
+SELF_IP=$(ip -4 -o addr show dev "$KEEPALIVED_IFACE" | awk '{print $4}' | cut -d/ -f1)
+echo "Detected app-net interface: $KEEPALIVED_IFACE (self IP: $SELF_IP)"
 
 # Resolve peer IP with retry loop for startup race.
 # Docker DNS may not have the peer's A record yet if the peer container
@@ -67,9 +79,11 @@ echo "  Peer IP: ${PEER_IP:-<not resolved>}"
 awk -v state="$KEEPALIVED_STATE" \
     -v priority="$KEEPALIVED_PRIORITY" \
     -v src_ip="$SELF_IP" \
+    -v iface="$KEEPALIVED_IFACE" \
     -v peer_ip="${PEER_IP:-127.0.0.1}" \
     '{ gsub(/__KEEPALIVED_STATE__/, state);
        gsub(/__KEEPALIVED_PRIORITY__/, priority);
+       gsub(/__KEEPALIVED_IFACE__/, iface);
        gsub(/__KEEPALIVED_SRC_IP__/, src_ip);
        gsub(/__KEEPALIVED_PEER_IP__/, peer_ip);
        print }' \
@@ -129,14 +143,19 @@ cleanup() {
 
 trap cleanup SIGTERM SIGINT
 
-# ─── Exit as soon as ANY process dies ───
-# A plain `wait` (no args) blocks until ALL background jobs exit — so if one
-# process crashes but the others keep running, this script (the container's
-# PID 1) never exits and Docker's `restart: unless-stopped` policy never
-# triggers. `wait -n` returns as soon as the first job exits, so a crash in
-# any one of the three brings down (and lets Docker restart) the whole
-# container. The watchdog PID is included so its exit also triggers restart.
-wait -n $NGINX_PID $GO_PID $KEEPALIVED_PID $WATCHDOG_PID
+# ─── Exit when keepalived or the watchdog dies ───
+# NGINX_PID/GO_PID are deliberately NOT in this set. A crash in nginx or the
+# Go app must NOT instantly kill the container — that would tear down
+# keepalived before its own health-check script (chk_nginx, via
+# https://localhost/health) gets a chance to detect the failure and demote
+# this node over VRRP, which is the whole point of running keepalived (see
+# the docker-compose healthcheck comment: "a nginx-only crash triggers
+# keepalived failover ... the container doesn't restart unnecessarily").
+# The watchdog is the slower safety net for that case: if nginx/the Go app
+# stays down long enough that https://localhost/health keeps failing, it
+# forces a restart after ~60s. keepalived or the watchdog dying, however,
+# means the container's core supervision is broken and must restart now.
+wait -n $KEEPALIVED_PID $WATCHDOG_PID
 EXIT_CODE=$?
 
 echo "A process exited (code $EXIT_CODE) — shutting down remaining processes..."

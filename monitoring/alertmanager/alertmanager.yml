@@ -1,14 +1,14 @@
-# ─── Alertmanager configuration (envsubst template) ───
-# Variables like ${SMTP_USERNAME} are substituted at container startup
-# via envsubst in the docker-compose entrypoint. Set SMTP_USERNAME and
-# SMTP_PASSWORD in .env (which is gitignored).
+# ─── Alertmanager configuration (template) ───
+# Placeholders like __SMTP_USERNAME__ are substituted at container startup
+# via awk in the docker-compose command (the image has no envsubst/apk).
+# Set SMTP_USERNAME and SMTP_PASSWORD in .env (which is gitignored).
 
 global:
-  smtp_from: "Alertmanager <${SMTP_USERNAME}>"
+  smtp_from: "Alertmanager <__SMTP_USERNAME__>"
   smtp_smarthost: "smtp.gmail.com:587"
-  smtp_auth_username: "${SMTP_USERNAME}"
-  smtp_auth_password: "${SMTP_PASSWORD}"
-  smtp_auth_identity: "${SMTP_USERNAME}"
+  smtp_auth_username: "__SMTP_USERNAME__"
+  smtp_auth_password: "__SMTP_PASSWORD__"
+  smtp_auth_identity: "__SMTP_USERNAME__"
   smtp_require_tls: true
 
 route:
@@ -20,7 +20,9 @@ route:
 receivers:
   - name: "email-alerts"
     email_configs:
-      - to: "${SMTP_USERNAME}"
+      - to: "__SMTP_USERNAME__"
         send_resolved: true
         headers:
-          subject: '[ALERT] {{ .GroupLabels.alertname | default "Prometheus Alert" }}'
+          # Alertmanager's template funcmap has no `default` function (that's
+          # Sprig/Helm-only) — use an if/else instead.
+          subject: '[ALERT] {{ if .GroupLabels.alertname }}{{ .GroupLabels.alertname }}{{ else }}Prometheus Alert{{ end }}'

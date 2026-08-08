@@ -2,7 +2,7 @@
 
 > Active-passive high-availability lab with nginx, keepalived, Go backend, and full observability stack.
 
-[![CI](https://github.com/2SSK/nginx_load_balancer_lab/actions/workflows/ci.yml/badge.svg)](https://github.com/2SSK/nginx_load_balancer_lab/actions/workflows/ci.yml)
+[![CI](https://github.com/2SSK/nginx-load-balancer-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/2SSK/nginx-load-balancer-lab/actions/workflows/ci.yml)
 
 ## Preview
 

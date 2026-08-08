@@ -2,12 +2,12 @@
 
 > Active-passive high-availability lab with nginx, keepalived, Go backend, and full observability stack.
 
-[![CI](https://github.com/your-org/nginx_load_balancer_lab/actions/workflows/ci.yml/badge.svg)](https://github.com/your-org/nginx_load_balancer_lab/actions/workflows/ci.yml)
+[![CI](https://github.com/2SSK/nginx_load_balancer_lab/actions/workflows/ci.yml/badge.svg)](https://github.com/2SSK/nginx_load_balancer_lab/actions/workflows/ci.yml)
 
 ## Preview
 
-|                    Infrastructure dashboard                    |                 Prometheus alert email                  |
-| :--------------------------------------------------------------: | :---------------------------------------------------------: |
+|                Infrastructure dashboard                |               Prometheus alert email               |
+| :----------------------------------------------------: | :------------------------------------------------: |
 | ![Infrastructure website preview](preview/website.gif) | ![Prometheus alert email](preview/alert_email.png) |
 
 ## Quickstart
@@ -47,9 +47,9 @@ open http://127.0.0.1:3000  # admin / <GRAFANA_ADMIN_PASSWORD>
 │  │           │                           │                     │    │
 │  └───────────┼───────────────────────────┼─────────────────────┘    │
 │              │                           │                          │
-│  ┌───────────┼───── mgmt-net (172.29.0.0/24) ──┼────────────────┐   │
+│  ┌───────────┼─ mgmt-net (172.29.0.0/24) ┼──────────────────────┐   │
 │  │           │                           │                      │   │
-│  │  ┌────────┴────────┐    ┌─────────────┴──────────┐           │   │
+│  │  ┌────────┴────────┐    ┌─────────────┴───────────┐          │   │
 │  │  │ nginx-exporter  │    │ nginx-exporter          │          │   │
 │  │  │   :9113         │    │   :9113                 │          │   │
 │  │  └─────────────────┘    └─────────────────────────┘          │   │

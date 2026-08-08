@@ -218,8 +218,8 @@ func TestHangOnOff(t *testing.T) {
 func TestCrashWithoutToken(t *testing.T) {
 	// Save and restore env
 	old := os.Getenv("CRASH_TOKEN")
-	os.Unsetenv("CRASH_TOKEN")
-	defer os.Setenv("CRASH_TOKEN", old)
+	_ = os.Unsetenv("CRASH_TOKEN")
+	defer func() { _ = os.Setenv("CRASH_TOKEN", old) }()
 
 	// Re-initialise crashToken by forcing a re-read
 	// Since crashToken is a package var set at init time, we test the logic
@@ -249,14 +249,9 @@ func TestCrashWithTokenPassesRequireCrashToken(t *testing.T) {
 	// the token acceptance is verified indirectly via
 	// TestCrashWithWrongToken (reject) and TestCrashWithoutToken (reject).
 
-	old := os.Getenv("CRASH_TOKEN")
-	os.Setenv("CRASH_TOKEN", "test-token-123")
+	t.Setenv("CRASH_TOKEN", "test-token-123")
 	crashToken = "test-token-123"
-	defer func() {
-		os.Unsetenv("CRASH_TOKEN")
-		os.Setenv("CRASH_TOKEN", old)
-		crashToken = ""
-	}()
+	defer func() { crashToken = "" }()
 
 	// GET with valid token — the method check returns 405 before os.Exit
 	h := newTestHandlers()
@@ -271,14 +266,9 @@ func TestCrashWithTokenPassesRequireCrashToken(t *testing.T) {
 }
 
 func TestCrashWithWrongToken(t *testing.T) {
-	old := os.Getenv("CRASH_TOKEN")
-	os.Setenv("CRASH_TOKEN", "real-token")
+	t.Setenv("CRASH_TOKEN", "real-token")
 	crashToken = "real-token"
-	defer func() {
-		os.Unsetenv("CRASH_TOKEN")
-		os.Setenv("CRASH_TOKEN", old)
-		crashToken = ""
-	}()
+	defer func() { crashToken = "" }()
 
 	h := newTestHandlers()
 	body := strings.NewReader(`{}`)
@@ -577,14 +567,9 @@ func TestVRRPState(t *testing.T) {
 
 func TestHealthToggleRequiresToken(t *testing.T) {
 	// Set a health token for this test
-	old := os.Getenv("HEALTH_TOKEN")
-	os.Setenv("HEALTH_TOKEN", "test-health-token")
+	t.Setenv("HEALTH_TOKEN", "test-health-token")
 	healthToken = "test-health-token"
-	defer func() {
-		os.Unsetenv("HEALTH_TOKEN")
-		os.Setenv("HEALTH_TOKEN", old)
-		healthToken = ""
-	}()
+	defer func() { healthToken = "" }()
 
 	h := newTestHandlers()
 

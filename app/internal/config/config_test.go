@@ -8,7 +8,7 @@ import (
 func TestLoadDefaults(t *testing.T) {
 	// Unset any env vars that might interfere
 	for _, k := range []string{"HOSTNAME", "SERVER_COLOR", "PORT", "VERSION", "PEER_HOST", "VIP_ADDRESS", "DNS_NAME"} {
-		os.Unsetenv(k)
+		_ = os.Unsetenv(k)
 	}
 
 	cfg, err := Load()
@@ -37,18 +37,13 @@ func TestLoadDefaults(t *testing.T) {
 }
 
 func TestLoadFromEnv(t *testing.T) {
-	os.Setenv("HOSTNAME", "test-server")
-	os.Setenv("SERVER_COLOR", "green")
-	os.Setenv("PORT", "9090")
-	os.Setenv("VERSION", "v2.0.0")
-	os.Setenv("PEER_HOST", "test-peer")
-	os.Setenv("VIP_ADDRESS", "10.0.0.1")
-	os.Setenv("DNS_NAME", "test.local")
-	defer func() {
-		for _, k := range []string{"HOSTNAME", "SERVER_COLOR", "PORT", "VERSION", "PEER_HOST", "VIP_ADDRESS", "DNS_NAME"} {
-			os.Unsetenv(k)
-		}
-	}()
+	t.Setenv("HOSTNAME", "test-server")
+	t.Setenv("SERVER_COLOR", "green")
+	t.Setenv("PORT", "9090")
+	t.Setenv("VERSION", "v2.0.0")
+	t.Setenv("PEER_HOST", "test-peer")
+	t.Setenv("VIP_ADDRESS", "10.0.0.1")
+	t.Setenv("DNS_NAME", "test.local")
 
 	cfg, err := Load()
 	if err != nil {
@@ -76,7 +71,7 @@ func TestLoadFromEnv(t *testing.T) {
 }
 
 func TestHostnameFallback(t *testing.T) {
-	os.Unsetenv("HOSTNAME")
+	_ = os.Unsetenv("HOSTNAME")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("Load() returned error: %v", err)

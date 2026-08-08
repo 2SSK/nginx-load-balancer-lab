@@ -23,7 +23,12 @@ jobs:
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v6
         with:
-          version: latest
+          # Pinned to v2: golangci-lint's last v1.x release is built with
+          # go1.24, which is older than the Go version prometheus/client_golang
+          # requires (1.25.0+) — golangci-lint refuses to analyze code
+          # targeting a newer Go than it was built with. v2.x releases are
+          # built with a current Go toolchain and don't hit this.
+          version: v2.12.2
           working-directory: ./app
           args: --timeout=5m
       - name: shellcheck
@@ -84,6 +89,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Generate TLS certs
+        # server/certs/*.{crt,key} are gitignored (regenerated per-environment),
+        # but the Dockerfile COPYs them at build time — a fresh checkout has
+        # neither, so docker compose build fails without this.
+        run: ./server/certs/generate.sh
       - name: Build Docker images
         run: docker compose build
       - name: Smoke test (integration)
@@ -109,6 +119,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # gitleaks-action diffs the specific commit range from the push
+          # event; a shallow checkout (the default) doesn't have those
+          # commits locally, so `git log <range>` fails with "unknown
+          # revision" whenever the range predates the default shallow depth
+          # (e.g. a large initial push).
+          fetch-depth: 0
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@master
         with:

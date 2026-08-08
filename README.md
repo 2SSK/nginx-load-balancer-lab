@@ -4,6 +4,12 @@
 
 [![CI](https://github.com/your-org/nginx_load_balancer_lab/actions/workflows/ci.yml/badge.svg)](https://github.com/your-org/nginx_load_balancer_lab/actions/workflows/ci.yml)
 
+## Preview
+
+|                    Infrastructure dashboard                    |                 Prometheus alert email                  |
+| :--------------------------------------------------------------: | :---------------------------------------------------------: |
+| ![Infrastructure website preview](preview/website.gif) | ![Prometheus alert email](preview/alert_email.png) |
+
 ## Quickstart
 
 ```bash
@@ -29,66 +35,66 @@ open http://127.0.0.1:3000  # admin / <GRAFANA_ADMIN_PASSWORD>
 ┌─────────────────────────────────────────────────────────────────────┐
 │  Host (docker compose)                                              │
 │                                                                     │
-│  ┌────────────── app-net (172.28.0.0/16) ──────────────────────┐   │
-│  │                                                               │   │
-│  │  ┌──────────────────┐        ┌──────────────────┐             │   │
-│  │  │ ubuntu-server-01 │        │ ubuntu-server-02 │             │   │
-│  │  │  nginx :443/80   │◄───VIP── nginx :443/80    │             │   │
-│  │  │  Go app :8080    │172.28. │  Go app :8080    │             │   │
-│  │  │  keepalived      │0.200   │  keepalived      │             │   │
-│  │  │  (MASTER)        │        │  (BACKUP)        │             │   │
-│  │  └────────┬─────────┘        └────────┬─────────┘             │   │
-│  │           │                           │                        │   │
-│  └───────────┼───────────────────────────┼────────────────────────┘   │
-│              │                           │                            │
+│  ┌────────────── app-net (172.28.0.0/16) ──────────────────────┐    │
+│  │                                                             │    │
+│  │  ┌──────────────────┐        ┌──────────────────┐           │    │
+│  │  │ ubuntu-server-01 │        │ ubuntu-server-02 │           │    │
+│  │  │  nginx :443/80   │◄───VIP── nginx :443/80    │           │    │
+│  │  │  Go app :8080    │172.28. │  Go app :8080    │           │    │
+│  │  │  keepalived      │0.200   │  keepalived      │           │    │
+│  │  │  (MASTER)        │        │  (BACKUP)        │           │    │
+│  │  └────────┬─────────┘        └────────┬─────────┘           │    │
+│  │           │                           │                     │    │
+│  └───────────┼───────────────────────────┼─────────────────────┘    │
+│              │                           │                          │
 │  ┌───────────┼───── mgmt-net (172.29.0.0/24) ──┼────────────────┐   │
-│  │           │                           │                        │   │
-│  │  ┌────────┴────────┐    ┌─────────────┴──────────┐            │   │
-│  │  │ nginx-exporter  │    │ nginx-exporter          │            │   │
-│  │  │   :9113         │    │   :9113                 │            │   │
-│  │  └─────────────────┘    └─────────────────────────┘            │   │
-│  │                                                                 │   │
-│  │  ┌──────────┐  ┌───────────┐  ┌──────────┐  ┌──────────────┐   │   │
-│  │  │Prometheus│  │ Grafana   │  │  Loki    │  │  Promtail    │   │   │
-│  │  │  :9090   │  │  :3000    │  │  :3100   │  │  (logs → Loki│   │   │
-│  │  └──────────┘  └───────────┘  └──────────┘  └──────────────┘   │   │
-│  │                                                                 │   │
-│  │  ┌──────────────────┐  ┌────────────────────┐                  │   │
-│  │  │ Alertmanager     │  │ Blackbox-exporter  │                  │   │
-│  │  │  :9093           │  │  :9115             │                  │   │
-│  │  └──────────────────┘  └────────────────────┘                  │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
+│  │           │                           │                      │   │
+│  │  ┌────────┴────────┐    ┌─────────────┴──────────┐           │   │
+│  │  │ nginx-exporter  │    │ nginx-exporter          │          │   │
+│  │  │   :9113         │    │   :9113                 │          │   │
+│  │  └─────────────────┘    └─────────────────────────┘          │   │
+│  │                                                              │   │
+│  │  ┌──────────┐  ┌───────────┐  ┌──────────┐  ┌──────────────┐ │   │
+│  │  │Prometheus│  │ Grafana   │  │  Loki    │  │  Promtail    │ │   │
+│  │  │  :9090   │  │  :3000    │  │  :3100   │  │  (logs → Loki│ │   │
+│  │  └──────────┘  └───────────┘  └──────────┘  └──────────────┘ │   │
+│  │                                                              │   │
+│  │  ┌──────────────────┐  ┌────────────────────┐                │   │
+│  │  │ Alertmanager     │  │ Blackbox-exporter  │                │   │
+│  │  │  :9093           │  │  :9115             │                │   │
+│  │  └──────────────────┘  └────────────────────┘                │   │
+│  └──────────────────────────────────────────────────────────────┘   │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Port Reference
 
-| Port | Service              | Access     | Notes                        |
-|------|----------------------|------------|------------------------------|
-| 8443 | nginx HTTPS (node 1) | Host       | TLS-terminated LB entrypoint |
-| 8444 | nginx HTTPS (node 2) | Host       | Direct to backup             |
-| 8081 | nginx HTTP (node 1)  | Host       | Redirects to HTTPS           |
-| 8083 | nginx HTTP (node 2)  | Host       | Redirects to HTTPS           |
-| 3000 | Grafana              | 127.0.0.1  | Provisioned dashboards       |
-| 9090 | Prometheus           | 127.0.0.1  | Scrapes + alerting rules     |
-| 3100 | Loki                 | 127.0.0.1  | Log aggregation              |
-| 9100 | node-exporter        | 127.0.0.1  | System metrics               |
+| Port | Service              | Access    | Notes                        |
+| ---- | -------------------- | --------- | ---------------------------- |
+| 8443 | nginx HTTPS (node 1) | Host      | TLS-terminated LB entrypoint |
+| 8444 | nginx HTTPS (node 2) | Host      | Direct to backup             |
+| 8081 | nginx HTTP (node 1)  | Host      | Redirects to HTTPS           |
+| 8083 | nginx HTTP (node 2)  | Host      | Redirects to HTTPS           |
+| 3000 | Grafana              | 127.0.0.1 | Provisioned dashboards       |
+| 9090 | Prometheus           | 127.0.0.1 | Scrapes + alerting rules     |
+| 3100 | Loki                 | 127.0.0.1 | Log aggregation              |
+| 9100 | node-exporter        | 127.0.0.1 | System metrics               |
 
 ## Key Files
 
-| File | Purpose |
-|------|---------|
-| `docker-compose.yml` | 11 services, 2 networks, container hardening |
-| `server/configs/nginx.conf` | TLS, rate limiting, upstream keepalive, security headers |
-| `server/configs/keepalived.conf` | VRRP active-passive VIP template |
-| `server/start.sh` | PID1 supervisor: nginx + Go app + keepalived |
-| `app/main.go` | Go HTTP server with middleware stack |
-| `monitoring/prometheus.yml` | Prometheus + blackbox probe config |
-| `monitoring/alerting/alert-rules.yml` | 7 alert rules (critical + warning) |
-| `monitoring/grafana/dashboards/go-app.json` | 11-panel Grafana dashboard |
-| `scripts/deploy.sh` | Deployment helper |
-| `scripts/test-ha.sh` | HA failover test suite (4 scenarios) |
-| `runbooks/` | Incident response, failover, recovery docs |
+| File                                        | Purpose                                                  |
+| ------------------------------------------- | -------------------------------------------------------- |
+| `docker-compose.yml`                        | 11 services, 2 networks, container hardening             |
+| `server/configs/nginx.conf`                 | TLS, rate limiting, upstream keepalive, security headers |
+| `server/configs/keepalived.conf`            | VRRP active-passive VIP template                         |
+| `server/start.sh`                           | PID1 supervisor: nginx + Go app + keepalived             |
+| `app/main.go`                               | Go HTTP server with middleware stack                     |
+| `monitoring/prometheus.yml`                 | Prometheus + blackbox probe config                       |
+| `monitoring/alerting/alert-rules.yml`       | 7 alert rules (critical + warning)                       |
+| `monitoring/grafana/dashboards/go-app.json` | 11-panel Grafana dashboard                               |
+| `scripts/deploy.sh`                         | Deployment helper                                        |
+| `scripts/test-ha.sh`                        | HA failover test suite (4 scenarios)                     |
+| `runbooks/`                                 | Incident response, failover, recovery docs               |
 
 ## Commands
 

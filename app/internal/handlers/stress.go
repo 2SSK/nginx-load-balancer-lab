@@ -115,7 +115,8 @@ func (h *Handlers) Memory(w http.ResponseWriter, r *http.Request) {
 }
 
 // Crash terminates the process — used to test container restart behavior.
-// Requires POST and, if CRASH_TOKEN is set, a matching X-Crash-Token header.
+// Requires POST and a matching X-Crash-Token header; disabled (403) entirely
+// when CRASH_TOKEN is unset.
 func (h *Handlers) Crash(w http.ResponseWriter, r *http.Request) {
 	if !requireMethod(w, r, http.MethodPost) {
 		return

@@ -16,8 +16,11 @@ Standardised incident response flow for NGINX Load Balancer Lab issues.
 ### 1. Detect & Triage (first 5 minutes)
 
 ```bash
-# Is the VIP reachable?
-curl -sfk https://localhost:8443/health
+# Is the VIP reachable? (localhost:8443 is server-01 only — not the VIP)
+curl -sfk https://172.28.0.200/health
+
+# Who holds it?
+for c in ubuntu-server-01 ubuntu-server-02; do echo -n "$c: "; docker exec "$c" ip -4 -o addr show | grep -q 172.28.0.200 && echo MASTER || echo backup; done
 
 # Are the containers running?
 docker compose ps
@@ -33,11 +36,15 @@ docker compose logs --tail=30 --since=5m
 ### 2. If VIP is down (SEV-1)
 
 ```bash
-# Force a failover by restarting keepalived on the BACKUP
-docker exec ubuntu-server-02 kill -HUP $(docker exec ubuntu-server-02 pidof keepalived)
+# If NEITHER node holds the VIP, both are likely in FAULT (chk_nginx failing).
+# Find out why the local health check fails on each node:
+docker exec ubuntu-server-01 curl -sfk --max-time 2 https://localhost/health
+docker exec ubuntu-server-02 curl -sfk --max-time 2 https://localhost/health
 
-# Or restart the whole backup container
+# Recreate the backup node (re-renders keepalived.conf, re-resolves the peer)
 docker compose up -d --force-recreate ubuntu-server-02
+
+# Note: `kill -HUP` on keepalived only reloads its config; it does not force a failover.
 
 # Monitor
 watch -n2 'for c in ubuntu-server-01 ubuntu-server-02; do echo -n "$c: "; docker exec "$c" ip addr show 2>/dev/null | grep -o "172.28.0.200" || echo "no VIP"; done'
@@ -46,18 +53,19 @@ watch -n2 'for c in ubuntu-server-01 ubuntu-server-02; do echo -n "$c: "; docker
 ### 3. If VIP is reachable but error rate is high (SEV-2)
 
 ```bash
-# Check individual server health
-curl -sf http://localhost:8081/health
-curl -sf http://localhost:8082/health
+# Check individual server health (port 80 only redirects — use HTTPS)
+curl -sfk https://localhost:8443/health   # server-01
+curl -sfk https://localhost:8444/health   # server-02
 
-# Check nginx status
-curl -s http://localhost:8081/nginx_status
-curl -s http://localhost:8082/nginx_status
+# Which backend is serving errors? Prometheus by instance:
+#   sum by (instance) (rate(http_requests_total{status=~"5.."}[5m]))
 
-# Perform a rolling restart
-docker compose restart ubuntu-server-02
-sleep 5
-docker compose restart ubuntu-server-01
+# Check nginx status (served on port 80 without the HTTPS redirect)
+curl -s http://localhost:8081/nginx_status   # server-01
+curl -s http://localhost:8083/nginx_status   # server-02
+
+# Perform a rolling restart (backup first, then master)
+./scripts/deploy.sh restart
 ```
 
 ### 4. If a single node is down (SEV-3)
@@ -82,7 +90,8 @@ docker compose ps
 
 | Resource           | URL                                     |
 |--------------------|-----------------------------------------|
-| Grafana dashboard  | http://localhost:3000                   |
-| Prometheus targets | http://localhost:9090/targets           |
-| Loki logs          | http://localhost:3100/ready             |
-| nginx status       | http://localhost:8081/nginx_status (or :8082) |
+| Grafana dashboard  | http://127.0.0.1:3000                   |
+| Prometheus targets | http://127.0.0.1:9090/targets           |
+| Prometheus alerts  | http://127.0.0.1:9090/alerts            |
+| Loki (readiness)   | http://127.0.0.1:3100/ready — query logs via Grafana Explore |
+| nginx status       | http://localhost:8081/nginx_status (server-02: :8083) |

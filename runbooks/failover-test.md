@@ -34,8 +34,11 @@ done
 # Kill nginx on the MASTER
 docker exec <MASTER> pkill nginx
 
-# Or toggle the Go app health
+# Or toggle the Go app health (add -H "X-Health-Token: …" if HEALTH_TOKEN is set)
 docker exec <MASTER> curl -sf -X POST http://localhost:8080/health/fail
+
+# Or hang the Go app (the most realistic failure; see docs/CONCEPTS.md §7)
+curl -sfk -X POST "https://172.28.0.200/cluster/target/hang/on?host=<MASTER>"
 ```
 
 ### 3. Verify the VIP moved
@@ -47,25 +50,32 @@ for c in ubuntu-server-01 ubuntu-server-02; do
 done
 ```
 
-### 4. Verify the IP still responds
+### 4. Verify the VIP still responds
 
 ```bash
-curl -sfk https://localhost:8443/health
+curl -sfk https://172.28.0.200/health
 ```
+
+Use the VIP, not `localhost:8443`. That port is published from **server-01 only**, so
+it stops answering when server-01's nginx is down, even though failover succeeded.
 
 ### 5. Restore
 
 ```bash
-# Restart nginx or toggler health back, then wait 10+ seconds.
-docker exec <MASTER> nginx
-docker exec <MASTER> curl -sf -X POST http://localhost:8080/health/ok
+# Undo whichever failure you caused, then wait 10+ seconds for rise 2 + preemption.
+docker exec <MASTER> nginx                                              # after pkill nginx
+docker exec <MASTER> curl -sf -X POST http://localhost:8080/health/ok   # after health/fail
+curl -sfk -X POST "https://172.28.0.200/cluster/target/hang/off?host=<MASTER>"  # after hang
+
+# If you leave any failure in place for more than ~60s, the start.sh watchdog restarts
+# the container. That's expected self-healing.
 ```
 
 ## Expected timing
 
 | Event               | Duration |
 |---------------------|----------|
-| NGINX kill → fail   | ~6 s     |
+| NGINX kill → VIP move | ~4–7 s (fall 2 × 2 s) |
 | Health fail → fail  | ~12 s    |
 | Container stop → VIP move | ~7 s |
 | Recovery → VIP return | ~5-10 s |
@@ -73,9 +83,10 @@ docker exec <MASTER> curl -sf -X POST http://localhost:8080/health/ok
 ## Troubleshooting
 
 **VIP stuck on a dead node**  
-→ `docker exec <node> keepalived -d`  
-→ Check logs: `docker logs <node> | grep -i keepalived`
+→ Check logs: `docker logs <node> 2>&1 | grep -iE 'keepalived|vrrp|FAULT'`  
+→ Validate config: `docker exec <node> keepalived -t -f /etc/keepalived/keepalived.conf`
 
 **VIP not reachable after failover**  
-→ Verify keepalived is running on the BACKUP  
-→ Check the published ports: `docker compose ps`
+→ Confirm the new MASTER holds it: `docker exec <node> ip -4 -o addr show | grep 172.28.0.200`  
+→ On Docker Desktop (macOS/Windows) the VIP is never host-reachable; test from inside a
+  container: `docker exec ubuntu-server-02 curl -sfk https://172.28.0.200/health`

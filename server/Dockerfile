@@ -35,8 +35,8 @@ RUN apt-get update && \
 
 # ─── Container user hardening ───
 # Create a dedicated nginx user with no login shell and no home directory.
-# The Go app and keepalived both drop privileges to this user after binding
-# to privileged ports (via start.sh).
+# nginx workers and the Go app run as this user (via `user nginx;` and
+# start.sh's `su`). keepalived stays root: VRRP needs it.
 RUN groupadd -r nginx && \
     useradd -r -g nginx -s /sbin/nologin -M nginx && \
     # Keepalived needs root for VRRP, but nginx and the Go app do not.

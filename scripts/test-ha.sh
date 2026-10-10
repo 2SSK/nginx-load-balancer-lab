@@ -225,7 +225,6 @@ else
     echo -e "${RED}${FAIL} HA test(s) failed (${PASS}/${TOTAL} passed).${NC}"
     echo "  Check container logs for details:"
     echo "    docker logs $C1 --tail 50"
-    echo "    docker logs $C2 --tail 50"
-    echo "    docker logs keepalived --tail 50"
+    echo "    docker logs $C2 --tail 50   # keepalived logs to the same stream"
     exit 1
 fi
